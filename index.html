@@ -118,7 +118,7 @@ function normK(x){
   const kg=+x.kg;if(!(kg>30&&kg<300))return null;
   const o={d:x.d,kg};['fat','mus','km'].forEach(k=>{if(x[k]!=null&&isFinite(+x[k]))o[k]=+x[k]});return o}
 const cleanR=a=>(Array.isArray(a)?a:[]).map(normR).filter(Boolean),cleanK=a=>(Array.isArray(a)?a:[]).map(normK).filter(Boolean);
-const cleanM=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object'&&isFinite(Date.parse(x.d))&&isFinite(Date.parse(x.a))).map(x=>({reg:String(x.reg??'').slice(0,10),no:String(x.no??'').slice(0,12),f:String(x.f??'').slice(0,4),t:String(x.t??'').slice(0,4),d:new Date(x.d).toISOString(),a:new Date(x.a).toISOString()})); // uçak hareketleri (Flight Revision)
+const cleanM=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object'&&isFinite(Date.parse(x.d))&&isFinite(Date.parse(x.a))).map(x=>({reg:String(x.reg??'').slice(0,10),no:String(x.no??'').slice(0,12),f:String(x.f??'').slice(0,4),t:String(x.t??'').slice(0,4),tc:String(x.tc??'').slice(0,40),d:new Date(x.d).toISOString(),a:new Date(x.a).toISOString()})); // uçak hareketleri (Flight Revision)
 const okBoy=b=>+b>1&&+b<2.5?+b:1.77,okSet=s=>({...DEF,...(s&&typeof s==='object'&&!Array.isArray(s)?s:{})});
 const hadData=LS.get(K.r)!==null||LS.get(K.k)!==null;
 let roster=cleanR(load(K.r,[])),kilo=cleanK(load(K.k,[])),boy=okBoy(load(K.h,1.77)),S=okSet(load(K.s,{}));
@@ -258,7 +258,7 @@ function movesHtml(r){
     if(m.f===B&&d>s&&d-P<e)rows.push([d,'Kalkış',m,B+'→'+m.t,d-P])});
   const lim=Math.max(...moves.map(m=>Date.parse(m.d.slice(0,10))))+DAY,gap=e+P>lim?`<div class="mu">${hm(lim)}Z sonrası için uçuş programı yüklenmedi; sonraki kalkışlar eksik olabilir.</div>`:'';
   if(!rows.length)return gap?`<div class="go quiet">Vardiyadaki uçaklar: kayıt yok.${gap}</div>`:'';
-  return `<div class="go"><span class="eyebrow">Vardiyadaki uçaklar · UTC (İstanbul)</span>${rows.sort((x,y)=>x[0]-y[0]).map(x=>`<div><b class="t">${hm(x[0])}Z</b> <span class="mu">(${hhmm(x[0])})</span> <b>${x[1]}</b> ${esc(x[2].reg)} · ${esc(x[2].no)} ${esc(x[3])}${x[4]?`<div class="mu">Hazırlık ${hm(x[4])}Z (${hhmm(x[4])})${x[0]>e?' · kalkış vardiyadan sonra':''}</div>`:''}</div>`).join('')}${gap}</div>`}
+  return `<div class="go"><span class="eyebrow">Vardiyadaki uçaklar · UTC (İstanbul)</span>${rows.sort((x,y)=>x[0]-y[0]).map(x=>`<div><b class="t">${hm(x[0])}Z</b> <span class="mu">(${hhmm(x[0])})</span> <b>${x[1]}</b> ${esc(x[2].reg)} · ${esc(x[2].no)} ${esc(x[3])}${x[2].tc?` <span class="mu">· ${esc(x[2].tc)}</span>`:''}${x[4]?`<div class="mu">Hazırlık ${hm(x[4])}Z (${hhmm(x[4])})${x[0]>e?' · kalkış vardiyadan sonra':''}</div>`:''}</div>`).join('')}${gap}</div>`}
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i){
