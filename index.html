@@ -485,9 +485,10 @@ function viewVeri(){
   const quick=er?'':`<div class="card"><span class="eyebrow">⚡ Hızlı ekle · yaz ya da yapıştır</span>
    <div class="mu">Her satıra bir kayıt. Mevcut kayıtlar silinmez; aynı günün kilosu güncellenir.<br>Kilo: <b>13.11 93,4</b> · istersen: 13.11 93,4 yağ 27,9 kas 36,5 km 4<br>Vardiya (Türkiye saati): <b>15.11 07:00-15:00 C/S</b><br>Uçuş (UTC): <b>20.11 09:00-17:40 Z KZU 6335 DEL→IST</b> · yurt dışından kalkıyorsa sonuna "yurt dışı" yaz</div>
    <textarea id="qt" rows="4" placeholder="13.11 93,4" aria-label="Hızlı ekle metni"></textarea><div id="qerr" class="err"></div><button class="btn" id="qadd">Ekle</button></div>`;
+  const sy=+load('rk_sync',0),fd=t=>new Date(t).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const clip=er?'':`<div class="card"><span class="eyebrow">Claude sürümünden güncelle</span>
-   <div class="mu">İnternet varken: Claude'daki Roster &amp; Kilo'da Veri › Yedek al › Kopyala'ya bas, sonra buradaki düğmeye bas. Buradaki roster, kilo ve ayarların yerine geçer.</div>
-   <button class="btn" id="clip">Panodan yükle</button><div id="cerr" class="err"></div></div>`;
+   <div class="mu">${S.syncKey?`<b style="color:var(--green)">Otomatik güncelleme açık.</b> İnternet olunca açılışta yeni veriyi kendisi indirir.${sy?' Son kontrol: '+fd(sy)+'.':''} Veri tarihi: ${localTs?fd(localTs):'-'}.`:'<b>Otomatik güncelleme kapalı.</b> Bir kez aşağıdaki düğmeyle aktar; anahtar gelince otomatik güncelleme açılır.'}<br>Elle aktarmak için: Claude'daki Roster &amp; Kilo'da Veri › Yedek al › Kopyala, sonra buradaki düğme. Buradaki roster, kilo ve ayarların yerine geçer.</div>
+   <div class="grid"><button class="btn" id="clip">Panodan yükle</button><button class="btn s" id="pull">Şimdi kontrol et</button></div><div id="cerr" class="err"></div></div>`;
   return `${clip}${quick}
   <div class="card"><span class="eyebrow">${er?'Roster kaydını düzenle':'Elle roster ekle'}</span>
    <div class="grid"><div><label class="l" for="rt">Tür</label><select id="rt">${['Vardiya','Uçuş','PASS'].map(x=>op(x,x,er&&er.tip===x)).join('')}</select></div>
@@ -565,6 +566,7 @@ function importJson(text){
 function bindVeri(){
   if($('#pgo')){$('#pgo').onclick=readProgram;bindPrev()}
   if($('#qadd'))$('#qadd').onclick=()=>quickAdd($('#qt').value);
+  if($('#pull'))$('#pull').onclick=()=>pullRemote(true);
   if($('#clip'))$('#clip').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){$('#cerr').textContent='Pano okunamadı. Metni en alttaki Yedek kutusuna yapıştırıp "içe aktar"a bas.';return}
     if(!t.trim()){$('#cerr').textContent='Pano boş. Önce Claude sürümünde Yedek al › Kopyala.';return}
     let ok=false;try{const j=JSON.parse(t);ok=j&&(Array.isArray(j.roster)||Array.isArray(j.kilo))}catch(e){}
@@ -622,6 +624,26 @@ try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(
 const refresh=()=>{if(tab==='bugun'&&!document.querySelector('[data-arm]'))render()};
 setInterval(refresh,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 render();initCaps();
+/* Otomatik güncelleme: Claude'un GitHub'a koyduğu şifreli data.json'u indirip çözer (anahtar yalnız bu cihazda) */
+const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+let pulling=false;
+async function pullRemote(manual){
+  if(!S.syncKey||pulling||!(crypto&&crypto.subtle))return;
+  if(navigator.onLine===false){if(manual)toast('İnternet yok.');return}
+  pulling=true;
+  try{
+    const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+    const e=await r.json(),k=await crypto.subtle.importKey('raw',b64u(S.syncKey),'AES-GCM',false,['decrypt']);
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u(e.iv)},k,b64u(e.ct)),d=JSON.parse(new TextDecoder().decode(pt));
+    store('rk_sync',Date.now());
+    if(+d.ts>localTs){const key=S.syncKey;adopt({...d,set:{...(d.set||{}),syncKey:key}});if(tab==='veri')render();toast('Yeni veri alındı.')}
+    else if(manual){if(tab==='veri')render();toast('Veri zaten güncel.')}
+  }catch(err){if(manual)toast('Güncellenemedi: '+((err&&err.message)||'hata'))}
+  pulling=false;
+}
+pullRemote();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullRemote()});
+addEventListener('online',()=>pullRemote());
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 </script></body></html>
