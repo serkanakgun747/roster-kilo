@@ -53,6 +53,7 @@ h2{font:700 13px var(--f-disp);letter-spacing:.14em;text-transform:uppercase;col
 .go{border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:6px;background:var(--sunk);padding:8px 10px;font-size:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .go.car{border-left-color:var(--mute)}.go.meal{border-left-color:var(--green)}.go.quiet{border-left-color:var(--line);color:var(--mute);font-size:13px}
 .go b.t{font:600 14px var(--f-mono);color:var(--amber)}
+.dt summary{cursor:pointer;color:var(--cyan);font:600 13px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:8px 0;list-style-position:inside}.dt>.go{margin-top:8px}
 .mapb{font:600 13px var(--f-disp);letter-spacing:.06em;text-transform:uppercase;color:var(--cyan);border:1px solid var(--cyan);border-radius:5px;padding:4px 10px;text-decoration:none;white-space:nowrap}
 .hero{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--cyan);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
 .hero.soon{border-top-color:var(--amber)}.hero .cd{font:700 40px/1 var(--f-disp);font-variant-numeric:tabular-nums}
@@ -112,7 +113,7 @@ function normR(x){
   if(!x||typeof x!=='object')return null;
   const b=Date.parse(x.bas),e=Date.parse(x.bit);if(!isFinite(b)||!isFinite(e))return null;
   const o={tip:['Vardiya','Uçuş','PASS'].includes(x.tip)?x.tip:'Vardiya',bas:new Date(b).toISOString(),bit:new Date(e).toISOString(),not:String(x.not??'').slice(0,200)};
-  if(x.noPlan)o.noPlan=true;return o}
+  if(x.noPlan)o.noPlan=true;if(x.ekip)o.ekip=String(x.ekip).slice(0,300);return o}
 function normK(x){
   if(!x||typeof x!=='object'||!/^\d{4}-\d\d-\d\d$/.test(x.d)||!isFinite(Date.parse(x.d)))return null;
   const kg=+x.kg;if(!(kg>30&&kg<300))return null;
@@ -260,12 +261,26 @@ function movesHtml(r){
   const lim=Math.max(...moves.map(m=>Date.parse(m.d.slice(0,10))))+DAY,gap=e+P>lim?`<div class="mu">${hm(lim)}Z sonrası için uçuş programı yüklenmedi; sonraki kalkışlar eksik olabilir.</div>`:'';
   if(!rows.length)return gap?`<div class="go quiet">Vardiyadaki uçaklar: kayıt yok.${gap}</div>`:'';
   return `<div class="go"><span class="eyebrow">Vardiyadaki uçaklar · UTC (İstanbul)</span>${rows.sort((x,y)=>x[0]-y[0]).map(x=>`<div><b class="t">${hm(x[0])}Z</b> <span class="mu">(${hhmm(x[0])})</span> <b>${x[1]}</b> ${esc(x[2].reg)} · ${esc(x[2].no)} ${esc(x[3])}${x[2].tc?` <span class="mu">· ${esc(x[2].tc)}</span>`:''}${x[4]?`<div class="mu">Hazırlık ${hm(x[4])}Z (${hhmm(x[4])})${x[0]>e?' · kalkış vardiyadan sonra':''}</div>`:''}</div>`).join('')}${gap}</div>`}
+/* Görev detayı: karta dokununca açılır. Vardiya: o vardiyadaki ekip + vardiya saatlerindeki uçaklar. Uçuş: ekip + aynı turdaki bacaklar. */
+function tourLegs(r){
+  const fl=roster.filter(x=>x.tip==='Uçuş'||x.tip==='PASS').sort((a,b)=>a.bas.localeCompare(b.bas)),i=fl.findIndex(x=>x.bas===r.bas&&x.not===r.not),B=S.base;
+  if(i<0)return [];let a=i,b=i;
+  while(a>0&&!((routeOf(fl[a])||[])[0]===B)&&Date.parse(fl[a].bas)-Date.parse(fl[a-1].bit)<4*DAY)a--;
+  while(b<fl.length-1&&!((routeOf(fl[b])||[])[1]===B)&&Date.parse(fl[b+1].bas)-Date.parse(fl[b].bit)<4*DAY)b++;
+  return fl.slice(a,b+1)}
+function detailHtml(r){
+  const v=r.tip==='Vardiya',ek=r.ekip?`<div class="go"><span class="eyebrow">${v?'Vardiyada kimler var':'Ekip'}</span><div>${esc(r.ekip)}</div></div>`:'';
+  let body='';
+  if(v)body=movesHtml(r);
+  else{const t=tourLegs(r);if(t.length>1)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (Lokal)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="t">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="mu">(${tLoc(x.bas)}–${tLoc(x.bit)} Lokal)</span> ${esc(x.not)}</div>`).join('')}</div>`}
+  if(!ek&&!body)return '';
+  return `<details class="dt"><summary>${v?'Ekip ve uçaklar':'Ekip ve uçuş programı'}</summary>${ek}${body}</details>`}
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i){
   const [a,b]=S.utc?[fUtc,fTrt]:[fTrt,fUtc]; // vardiya her zaman İstanbul saatiyle
   const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,a)}${a===fTrt?' İstanbul':''}</div><div class="mu mono">${rng(r,b)}${b===fTrt?' İstanbul':''}</div>`:`<div class="tm">${rng(r,fUtc)}</div><div class="mu mono">${rng(r,fLocal)} Lokal</div><div class="mu mono">Uçak başında ${(t=>fUtc(t).slice(6)+' · '+fLocal(t).slice(6)+' Lokal')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`;
-  return `<article class="card duty ${cls(r.tip)}"><div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></div>${planHtml(r)}${movesHtml(r)}${mealHtml(r,i)}</article>`}
+  return `<article class="card duty ${cls(r.tip)}"><div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></div>${planHtml(r)}${detailHtml(r)}${mealHtml(r,i)}</article>`}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
    Gün = (üsse iniş − üsten kalkış) / 24 sa, yukarı yuvarlanır. Tur (bacaklarıyla birlikte) başladığı aya yazılır. */
 const routeOf=r=>{const m=/(?:^|[^A-Za-z])([A-Z]{3})\s*(?:→|->|>|-)\s*([A-Z]{3})(?![A-Za-z])/.exec(r.not||'');return m?[m[1],m[2]]:null};
@@ -578,7 +593,7 @@ function bindVeri(){
     if(!d||!b||!e){$('#rerr').textContent='Tarih ve saatleri doldur.';return}
     let bas=toIso(d,b,z),bit=toIso(d,e,z);if(bit<=bas)bit=new Date(new Date(bit).getTime()+DAY).toISOString();
     const o={tip:$('#rt').value,bas,bit,not:$('#rn').value.trim()};if($('#rnp').checked)o.noPlan=true;
-    const ed=editR!==null&&roster[editR];if(ed)roster[editR]=o;else roster.push(o);
+    const ed=editR!==null&&roster[editR];if(ed&&ed.ekip)o.ekip=ed.ekip;if(ed)roster[editR]=o;else roster.push(o);
     editR=null;save(K.r,roster);tab='roster';render();toast(ed?'Kayıt güncellendi.':'Roster eklendi.')};
   if($('#rcancel'))$('#rcancel').onclick=()=>{editR=null;tab='roster';render()};
   $('#kadd').onclick=()=>{const kg=parseFloat($('#kk').value);
