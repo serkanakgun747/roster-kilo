@@ -166,7 +166,7 @@ const p2=n=>String(n).padStart(2,'0');
 const fLocal=iso=>{const d=new Date(iso);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes())}; // telefonun bulunduğu yerin saati
 const fTrt=iso=>{const t=trt(new Date(iso).getTime());return t.slice(8,10)+'.'+t.slice(5,7)+' '+t.slice(11,16)}; // İstanbul saati
 const fUtc=iso=>{const d=new Date(iso).toISOString();return d.slice(8,10)+'.'+d.slice(5,7)+' '+d.slice(11,16)+' UTC'};
-const rng=(r,f)=>{const a=f(r.bas),b=f(r.bit);return a+' → '+(a.slice(0,5)===b.slice(0,5)?b.slice(6):b)}; // bitiş başka gündeyse tarihi de yazar
+const rng=(r,f)=>{let a=f(r.bas),b=f(r.bit);const u=a.endsWith(' UTC');if(u){a=a.slice(0,-4);b=b.slice(0,-4)}return a+' → '+(a.slice(0,5)===b.slice(0,5)?b.slice(6):b)+(u?' UTC':'')}; // bitiş başka gündeyse tarihi de yazar
 const dur=ms=>{const m=Math.max(0,Math.round(ms/MIN)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?d+' gün '+h+' sa':h?h+' sa '+m%60+' dk':m+' dk'};
 let tab='bugun',monthSel=new Date().toISOString().slice(0,7),editR=null,PREV=null;
 
@@ -231,6 +231,7 @@ function mealsFor(r){ // [zaman, açıklama, uçuş mu]
     if(h>=12&&h<19)return [[s-2.5*HR,'çıkıştan önce, evde',0],[s+4*HR,'vardiya arası',0]];
     return [[s-2*HR,'çıkıştan önce, evde',0],[s+4*HR,'gece arası, hafif tut',0]];
   }
+  if(!r.noPlan&&planShown(r)){const p=plan(r);return [[p.car-20*MIN,'evden çıkmadan önce',0],[(s+e)/2,'uçuşta / ikramda',1]]} // yol planı varsa 1. öğün evden çıkmadan
   return [[s-2.5*HR,'görevden önce',0],[(s+e)/2,'uçuşta / ikramda',1]];
 }
 const tLoc=x=>new Date(x).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
@@ -240,7 +241,7 @@ const mealTail=day=>`<div class="mu">Ara protein (günde 1): ${snackOf(day,0)}</
 function mealHtml(r,i){
   if(!firstOfDay(r,i))return '<div class="go quiet">Bu günün 2 öğünü ilk görev kartında (günde 2 öğün, ek öğün yok).</div>';
   const day=Math.floor(new Date(r.bas).getTime()/DAY),fl=r.tip!=='Vardiya';
-  const row=(m,n)=>`<div><b>${n+1}. öğün</b> <b class="t">${fl?new Date(m[0]).toISOString().slice(11,16)+' UTC':hhmm(m[0])}</b>${fl?` <span class="mu">(${tLoc(m[0])} telefon saati)</span>`:''} <span class="mu">${m[1]}</span><div class="mu">${pickM(m[2]?MENU.ucak:MENU.ev,day,n)}</div></div>`;
+  const row=(m,n)=>`<div><b>${n+1}. öğün</b> <b class="t">${fl?new Date(m[0]).toISOString().slice(11,16)+' UTC':hhmm(m[0])}</b>${fl?` <span class="mu">(${tLoc(m[0])} Lokal)</span>`:''} <span class="mu">${m[1]}</span><div class="mu">${pickM(m[2]?MENU.ucak:MENU.ev,day,n)}</div></div>`;
   return `<div class="go meal"><span class="eyebrow">Öğünler</span>${mealsFor(r).map(row).join('')}${mealTail(day)}</div>`;
 }
 function mealOffHtml(){
@@ -263,7 +264,7 @@ function movesHtml(r){
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i){
   const [a,b]=S.utc?[fUtc,fTrt]:[fTrt,fUtc]; // vardiya her zaman İstanbul saatiyle
-  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,a)}${a===fTrt?' İstanbul':''}</div><div class="mu mono">${rng(r,b)}${b===fTrt?' İstanbul':''}</div>`:`<div class="tm">${rng(r,fUtc)}</div><div class="mu mono">${rng(r,fLocal)} telefon saati</div><div class="mu mono">Uçak başında ${(t=>fUtc(t).slice(6)+' · '+fLocal(t).slice(6)+' telefon saati')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`;
+  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,a)}${a===fTrt?' İstanbul':''}</div><div class="mu mono">${rng(r,b)}${b===fTrt?' İstanbul':''}</div>`:`<div class="tm">${rng(r,fUtc)}</div><div class="mu mono">${rng(r,fLocal)} Lokal</div><div class="mu mono">Uçak başında ${(t=>fUtc(t).slice(6)+' · '+fLocal(t).slice(6)+' Lokal')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`;
   return `<article class="card duty ${cls(r.tip)}"><div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></div>${planHtml(r)}${movesHtml(r)}${mealHtml(r,i)}</article>`}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
    Gün = (üsse iniş − üsten kalkış) / 24 sa, yukarı yuvarlanır. Tur (bacaklarıyla birlikte) başladığı aya yazılır. */
@@ -312,7 +313,7 @@ function viewBugun(){
   const bu=sorted.filter(r=>new Date(r.bit)>=now&&(new Date(r.bas).toDateString()===today||new Date(r.bas)<=now)); // biten görevler Bugün'de görünmez, Roster'da kalır
   const next=sorted.find(r=>new Date(r.bas)>now&&!bu.includes(r));
   return `${heroHtml(sorted,now)}${weekHtml()}
-  <h2>Bugün <span class="mu" style="letter-spacing:0;text-transform:none;font-family:var(--f-body)">· telefon saati ${esc(tzName())}</span></h2>
+  <h2>Bugün <span class="mu" style="letter-spacing:0;text-transform:none;font-family:var(--f-body)">· Lokal saat ${esc(tzName())}</span></h2>
   ${bu.length?bu.map(r=>rosterItem(r,r.i)).join(''):`<div class="card empty">${sorted.some(r=>new Date(r.bit)<now&&new Date(r.bit).toDateString()===today)?'Bugünkü görev tamamlandı.':atHome()?'Bugün kayıtlı vardiya ya da uçuş yok.':'Bugün bulunduğun yerde görev yok.'}</div>${mealOffHtml()}`}
   ${next?`<h2>Sıradaki</h2>${rosterItem(next,next.i)}`:''}
   ${kiloTile()}${dietCard()}${mealNote}`}
