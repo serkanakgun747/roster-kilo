@@ -172,11 +172,11 @@ let tab='bugun',monthSel=new Date().toISOString().slice(0,7),editR=null,PREV=nul
 
 /* ---------- Metro planlayıcı (İstanbul saati) ---------- */
 // M11 Halkalı Stadı → Kargo Terminali. Sefer 06:00–00:40; yoğun saatte 15, diğer saatlerde 20 dk'da bir;
-// Cuma ve Cumartesi geceleri 24 saat (00:01–05:30 arası 30 dk'da bir). Yol 25–30 dk + yürüyüş.
+// Gece metrosu yok (Serkan, 04.12.2026). Yol 25–30 dk + yürüyüş.
 // Kesin tarife bilinmediği için plan en kötü duruma göre yapılır: bir treni yeni kaçırmış say (tam sefer aralığı kadar bekleme) + en uzun yol süresi.
 const trP=ms=>{const d=new Date(ms+TR);return{m:d.getUTCHours()*60+d.getUTCMinutes(),dow:d.getUTCDay()}};
-const nightM=dow=>dow===6||dow===0; // Cuma→Cumartesi ve Cumartesi→Pazar geceleri 24 saat
-const inService=ms=>{const{m,dow}=trP(ms);return (m>=367&&m<=1432)||(nightM(dow)&&m<367)||((dow===5||dow===6)&&m>1432)}; // resmî tablo (TCDD): Gayrettepe yönü ilk tren 06:07, son tren 23:52
+const nightM=dow=>false; // gece metrosu yok
+const inService=ms=>{const{m,dow}=trP(ms);return (m>=367&&m<=1432)}; // resmî tablo (TCDD): Gayrettepe yönü ilk tren 06:07, son tren 23:52
 const headway=ms=>{const{m,dow}=trP(ms);if(m<367)return nightM(dow)?30:20;return dow>=1&&dow<=5&&((m>=390&&m<570)||(m>=990&&m<1200))?15:20}; // yoğun saat varsayımı: hafta içi 06:30–09:30 ve 16:30–20:00
 const listTrains=ms=>[-1,0].flatMap(off=>{const day=dayOf(ms+off*DAY);return S.trainList.split(/[\s,;]+/).filter(t=>/^\d{1,2}:\d{2}$/.test(t)).map(t=>new Date(day+'T'+t.padStart(5,'0')+':00+03:00').getTime())}).filter(isFinite).sort((a,b)=>a-b);
 function plan(r){
@@ -197,7 +197,7 @@ function plan(r){
   return{target,m,ride,leave,wake:leave===null?null:leave-prep,car,wakeCar:car-prep,tag};
 }
 function metroLine(p){
-  if(!p.m)return '<div class="err">Metro bu saate yetişmiyor (Halkalı Stadı ilk tren 06:07, son tren 23:52; gece metrosu yalnız Cuma ve Cumartesi geceleri). Araba ile git.</div>';
+  if(!p.m)return '<div class="err">Metro bu saate yetişmiyor (Halkalı Stadı ilk tren 06:07, son tren 23:52; gece metrosu yok). Araba ile git.</div>';
   const m=p.m,how=m.exact?`Tren <b class="t">${p.tag(m.board)}</b> (kendi girdiğin saat).`:m.first?`İlk tren ≈<b class="t">${p.tag(m.board)}</b>. Kaçırırsan sonraki tren geç bırakabilir; riskliyse araba.`:`En geç <b class="t">${p.tag(m.board)}</b> trenine bin. Sefer ${m.hw} dk'da bir; en kötü bekleme hesaba katıldı.`;
   return `<div>Kalk <b class="t">${p.tag(p.wake)}</b> · evden çık <b class="t">${p.tag(p.leave)}</b> · Halkalı Stadı'nda ol <b class="t">${p.tag(m.station)}</b></div><div class="mu">${how} Yol ${S.rideMin}–${p.ride} dk + ${S.walkMin} dk yürüyüş.</div>`}
 const offMin=()=>-new Date().getTimezoneOffset();
