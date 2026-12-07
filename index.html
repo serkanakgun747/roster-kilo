@@ -276,7 +276,8 @@ function detailHtml(r,raw){
   if(v)body=movesHtml(r);
   else{const t=tourLegs(r);if(t.length>1)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (Lokal)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="utc">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="loc">(${tLoc(x.bas)}–${tLoc(x.bit)} Lokal)</span> ${esc(x.not)}</div>`).join('')}</div>`}
   if(!ek&&!body)return '';
-  return raw?ek+body:`<details class="dt"><summary>${v?'Ekip ve uçaklar':'Ekip ve uçuş programı'}</summary>${ek}${body}</details>`}
+  const op=Date.parse(r.bas)-Date.now()<DAY&&Date.parse(r.bit)>Date.now(); // başlamak üzere ya da süren görevde detay açık gelir
+  return raw?ek+body:`<details class="dt"${op?' open':''}><summary>${v?'Ekip ve uçaklar':'Ekip ve uçuş programı'}</summary>${ek}${body}</details>`}
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i){
