@@ -275,8 +275,15 @@ function tourLegs(r){
   while(a>0&&!((routeOf(fl[a])||[])[0]===B)&&Date.parse(fl[a].bas)-Date.parse(fl[a-1].bit)<4*DAY)a--;
   while(b<fl.length-1&&!((routeOf(fl[b])||[])[1]===B)&&Date.parse(fl[b+1].bas)-Date.parse(fl[b].bit)<4*DAY)b++;
   return fl.slice(a,b+1)}
+/* Ekip kodları → isim, görev, telefon (S.kisi: Kokpit/LM/Teknik listesinden). Kendi kodun listelenmez. */
+function kisiHtml(t){
+  const K=S.kisi&&typeof S.kisi==='object'?S.kisi:null;if(!K)return '';
+  const seen=new Set(),rows=[];
+  String(t).split(/[^A-Za-zÇĞİÖŞÜçğıöşü]+/).forEach(c=>{if(!/^[A-Z]{2}$/.test(c)||c===S.who||seen.has(c)||!Array.isArray(K[c]))return;seen.add(c);
+    K[c].forEach(p=>{const tl=String(p.tel||'');rows.push(`<div><b class="mono">${esc(c)}</b> ${esc(p.ad)} <span class="mu">· ${esc(p.g)}</span>${/^\d{10}$/.test(tl)?` · <a href="tel:+90${tl}">0${tl.slice(0,3)} ${tl.slice(3,6)} ${tl.slice(6,8)} ${tl.slice(8)}</a>`:''}</div>`)})});
+  return rows.length?`<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${rows.join('')}</div>`:''}
 function detailHtml(r,raw){
-  const v=r.tip==='Vardiya',ek=r.ekip?`<div class="go"><span class="eyebrow">${v?'Vardiyada kimler var':'Ekip'}</span><div>${esc(r.ekip)}</div></div>`:'';
+  const v=r.tip==='Vardiya',ek=r.ekip?`<div class="go"><span class="eyebrow">${v?'Vardiyada kimler var':'Ekip'}</span><div>${esc(r.ekip)}</div>${kisiHtml(r.ekip)}</div>`:'';
   let body='';
   if(v)body=movesHtml(r);
   else{const t=tourLegs(r);if(t.length>1)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (Lokal)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="utc">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="loc">(${tLoc(x.bas)}–${tLoc(x.bit)} Lokal)</span> ${esc(x.not)}</div>`).join('')}</div>`}
