@@ -101,8 +101,8 @@ textarea.out{font:12px var(--f-mono);height:130px}
 <nav><button data-t="bugun">Bugün</button><button data-t="roster">Roster</button><button data-t="kilo">Kilo</button><button data-t="veri">Veri</button></nav>
 <script>
 const K={r:'rk_roster',k:'rk_kilo',h:'rk_boy',s:'rk_set'};
-const DEF={utc:false,rateDay:0,rateLeg:0,layDays:true,base:'IST',goal:85,who:'',homeMin:10,buf:5,shiftLeave:75,rideMin:25,rideMax:30,prepMin:45,walkMin:15,carMin:45,
-  shiftBefore:15,flightBefore:120,trainList:'',
+const DEF={utc:false,rateDay:0,rateDayEu:0,rateLeg:0,layDays:true,base:'IST',goal:85,who:'',homeMin:10,buf:5,shiftLeave:75,rideMin:25,rideMax:30,prepMin:45,walkMin:15,carMin:45,
+  shiftBefore:15,flightBefore:120,trainList:'',euApt:'AMS ARN ATH BCN BER BEG BGY BHX BLL BLQ BOD BRU BSL BTS BUD CDG CGN CPH DUB DUS EDI EMA FCO FRA GVA HAM HEL HHN KRK KTW LEJ LGG LHR LIS LJU LUX LYS MAD MAN MLA MRS MUC MXP NAP NCE NUE OPO ORY OSL OST OTP PRG RIX SKP SOF STN STR SVQ TIA TLL TLS TRN VCE VIE VIT VLC VNO WAW ZAG ZAZ ZRH',
   homeName:'',destName:'İstanbul Havalimanı Kargo Terminali'};
 const $=s=>document.querySelector(s);
 let toastT;
@@ -297,7 +297,8 @@ function rosterItem(r,i){
   const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,a)}${a===fTrt?' İstanbul':''}</div><div class="mu mono${b===fUtc?' utc':''}">${rng(r,b)}${b===fTrt?' İstanbul':''}</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div><div class="mu mono">Uçak başında ${(t=>fUtc(t).slice(6)+' · '+fLocal(t).slice(6)+' Lokal')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`;
   return `<article class="card duty ${cls(r.tip)}"><div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></div>${planHtml(r)}${detailHtml(r)}</article>`}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
-   Gün = (üsse iniş − üsten kalkış) / 24 sa, yukarı yuvarlanır. Tur (bacaklarıyla birlikte) başladığı aya yazılır. */
+   Gün = (üsse iniş − üsten kalkış) / 24 sa, yukarı yuvarlanır. Tur (bacaklarıyla birlikte) başladığı aya yazılır.
+   Yatışların hepsi Avrupa meydanındaysa (S.euApt) günlük € harcırah (S.rateDayEu), değilse $ (S.rateDay). */
 const routeOf=r=>{const m=/(?:^|[^A-Za-z])([A-Z]{3})\s*(?:→|->|>|-)\s*([A-Z]{3})(?![A-Za-z])/.exec(r.not||'');return m?[m[1],m[2]]:null};
 function pay(){
   const fl=roster.filter(r=>r.tip==='Uçuş'||r.tip==='PASS').sort((a,b)=>a.bas.localeCompare(b.bas)),tours=[],mo=new Map();let cur=null;
@@ -306,13 +307,14 @@ function pay(){
     if(cur)cur.push(r);else if(rt&&rt[0]===S.base)cur=[r];
     if(cur&&rt&&rt[1]===S.base){tours.push(cur);cur=null}});
   if(cur)tours.push(cur); // dönüşü henüz girilmemiş tur: son ayağa kadar sayılır
-  let days=0;const list=[];
+  const EU=new Set(String(S.euApt||'').toUpperCase().match(/[A-Z]{3}/g)||[]);let days=0,daysEu=0;const list=[];
   tours.forEach(t=>{const m=t[0].bas.slice(0,7);t.forEach(r=>mo.set(r,m));if(m!==monthSel)return;
-    const span=Date.parse(t.at(-1).bit)-Date.parse(t[0].bas),d=t.some((r,i)=>i&&Date.parse(r.bas)-Date.parse(t[i-1].bit)>8*HR)?Math.ceil(span/DAY):0,rt=t.map(routeOf);days+=d;
-    list.push({bas:t[0].bas,path:[rt[0][0],...rt.map(x=>x?x[1]:'?')].join('→'),span,d,legs:t.filter(r=>r.tip==='Uçuş').length,open:!(rt.at(-1)&&rt.at(-1)[1]===S.base)})});
+    const span=Date.parse(t.at(-1).bit)-Date.parse(t[0].bas),rt=t.map(routeOf),lay=t.flatMap((r,i)=>i&&Date.parse(r.bas)-Date.parse(t[i-1].bit)>8*HR?[rt[i-1]?rt[i-1][1]:'?']:[]),d=lay.length?Math.ceil(span/DAY):0,eu=d>0&&lay.every(a=>EU.has(a));
+    if(eu)daysEu+=d;else days+=d;
+    list.push({bas:t[0].bas,path:[rt[0][0],...rt.map(x=>x?x[1]:'?')].join('→'),span,d,eu,lay,legs:t.filter(r=>r.tip==='Uçuş').length,open:!(rt.at(-1)&&rt.at(-1)[1]===S.base)})});
   const inM=r=>r.bas.slice(0,7)===monthSel,hrs=a=>a.reduce((s,r)=>s+(Date.parse(r.bit)-Date.parse(r.bas)),0)/HR;
   const legsA=fl.filter(r=>r.tip==='Uçuş'&&(mo.get(r)||r.bas.slice(0,7))===monthSel),sh=roster.filter(r=>r.tip==='Vardiya'&&inM(r));
-  return{days,legs:legsA.length,total:days*S.rateDay+legsA.length*S.rateLeg,block:hrs(legsA),shifts:sh.length,shiftH:hrs(sh),list};
+  return{days,daysEu,eur:daysEu*S.rateDayEu,legs:legsA.length,total:days*S.rateDay+legsA.length*S.rateLeg,block:hrs(legsA),shifts:sh.length,shiftH:hrs(sh),list};
 }
 const visible=()=>roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya').sort((a,b)=>a.bas.localeCompare(b.bas));
 function heroHtml(sorted,now){
@@ -362,9 +364,9 @@ function viewRoster(){
   const today=dayOf(Date.now());
   const s=roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya'||dayOf(new Date(r.bas).getTime())>today).sort((a,b)=>a.bas.localeCompare(b.bas)),p=pay(),nw=Date.now(),up=s.filter(r=>Date.parse(r.bit)>=nw),past=s.filter(r=>Date.parse(r.bit)<nw).reverse();
   return `<div class="card"><div class="row" style="align-items:center"><span class="eyebrow">Ay özeti</span><input type="month" id="ms" value="${monthSel}" style="width:auto" aria-label="Ay"></div>
-  <div class="tiles"><div class="tile"><div class="n">$${p.total}</div><div class="mu">tahmini ücret</div></div><div class="tile"><div class="n">${p.block.toFixed(1)} sa</div><div class="mu">${p.legs} uçuş bacağı</div></div><div class="tile"><div class="n">${p.shifts}</div><div class="mu">vardiya · ${p.shiftH.toFixed(0)} sa</div></div></div>
-  <div class="mu">${p.days} gün × $${S.rateDay} + ${p.legs} bacak × $${S.rateLeg}. Günlük yalnız yatılı turlarda ödenir: tur ${esc(S.base)}'ten kalkışla başlar, ${esc(S.base)}'e inişle biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır. Gün sayısı = kalkıştan inişe geçen süre / 24 sa, yukarı yuvarlanır. Günübirlik gidiş-dönüşte günlük yok. PASS bacağı sayılmaz. Tur başladığı aya yazılır.</div>
-  ${p.list.length?`<span class="eyebrow">Tur dökümü</span><div style="display:flex;flex-direction:column;gap:6px">${p.list.map(t=>`<div class="row mu" style="align-items:baseline;flex-wrap:wrap"><span><b class="mono" style="color:var(--fg)">${fUtc(t.bas).slice(0,5)}</b> ${esc(t.path)}${t.open?' (dönüş girilmedi)':''}<br>${dur(t.span)} · ${t.d?'yatılı':'günübirlik'}</span><span class="mono" style="white-space:nowrap;color:var(--fg)">${t.d?t.d+' gün + ':''}${t.legs} bacak = $${t.d*S.rateDay+t.legs*S.rateLeg}</span></div>`).join('')}</div>`:''}</div>
+  <div class="tiles"><div class="tile"><div class="n">$${p.total}</div>${p.eur?`<div class="n">€${p.eur}</div>`:''}<div class="mu">tahmini ücret${p.eur?' · € Avrupa harcırahı':''}</div></div><div class="tile"><div class="n">${p.block.toFixed(1)} sa</div><div class="mu">${p.legs} uçuş bacağı</div></div><div class="tile"><div class="n">${p.shifts}</div><div class="mu">vardiya · ${p.shiftH.toFixed(0)} sa</div></div></div>
+  <div class="mu">${p.days} gün × $${S.rateDay}${p.daysEu?` + ${p.daysEu} gün × €${S.rateDayEu} harcırah`:''} + ${p.legs} bacak × $${S.rateLeg}. Yatış Avrupa meydanındaysa günlük € harcırah olarak yazılır (liste Ayarlar'da). Günlük yalnız yatılı turlarda ödenir: tur ${esc(S.base)}'ten kalkışla başlar, ${esc(S.base)}'e inişle biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır. Gün sayısı = kalkıştan inişe geçen süre / 24 sa, yukarı yuvarlanır. Günübirlik gidiş-dönüşte günlük yok. PASS bacağı sayılmaz. Tur başladığı aya yazılır.</div>
+  ${p.list.length?`<span class="eyebrow">Tur dökümü</span><div style="display:flex;flex-direction:column;gap:6px">${p.list.map(t=>`<div class="row mu" style="align-items:baseline;flex-wrap:wrap"><span><b class="mono" style="color:var(--fg)">${fUtc(t.bas).slice(0,5)}</b> ${esc(t.path)}${t.open?' (dönüş girilmedi)':''}<br>${dur(t.span)} · ${t.d?'yatılı '+esc(t.lay.join(', '))+(t.eu?' (Avrupa)':''):'günübirlik'}</span><span class="mono" style="white-space:nowrap;color:var(--fg)">${t.eu?`${t.d} gün €${t.d*S.rateDayEu} + ${t.legs} bacak $${t.legs*S.rateLeg}`:`${t.d?t.d+' gün + ':''}${t.legs} bacak = $${t.d*S.rateDay+t.legs*S.rateLeg}`}</span></div>`).join('')}</div>`:''}</div>
   <div class="grid"><button class="btn s" id="clrpast">2 aydan eskiyi sil</button><button class="btn s" id="ics">Takvim metni</button></div><div id="icsout"></div>
   ${s.length?'':'<div class="card empty">Roster boş. Veri sekmesinden programını ekle.</div>'}${up.map(r=>rosterItem(r,r.i)).join('')}${s.length&&!up.length?'<div class="card empty">Önümüzde kayıtlı görev yok.</div>':''}
   ${past.length?`<details class="card"><summary class="eyebrow" style="cursor:pointer">Geçmiş görevler (${past.length})</summary><div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">${past.map(r=>rosterItem(r,r.i)).join('')}</div></details>`:''}`}
@@ -544,7 +546,8 @@ function viewVeri(){
    <label class="l" for="kw">Yürüyüş (km)</label><input id="kw" type="number" step="0.1" inputmode="decimal"><div id="kerr" class="err"></div><button class="btn" id="kadd">Kilo ekle</button></div>
   <div class="card"><span class="eyebrow">Ayarlar</span>
    <label class="c"><input type="checkbox" id="utc" ${S.utc?'checked':''}> Vardiya saatlerini önce UTC göster (altında İstanbul saati)</label>
-   <div class="grid">${nf('rateDay','Gün ücreti ($)')}${nf('rateLeg','Uçuş bacağı ($)')}${nf('goal','Hedef kilo (kg)','step="0.5"')}<div><label class="l" for="boy">Boy (m)</label><input id="boy" type="number" step="0.01" inputmode="decimal" value="${boy}"></div></div>
+   <div class="grid">${nf('rateDay','Gün ücreti ($)')}${nf('rateDayEu','Avrupa günlüğü (€)')}${nf('rateLeg','Uçuş bacağı ($)')}${nf('goal','Hedef kilo (kg)','step="0.5"')}<div><label class="l" for="boy">Boy (m)</label><input id="boy" type="number" step="0.01" inputmode="decimal" value="${boy}"></div></div>
+   <label class="l" for="euApt">Avrupa meydanları (€ harcırah)</label><textarea id="euApt" rows="2">${esc(S.euApt)}</textarea>
    <label class="l" for="homeName">Ev konumu (harita)</label><input id="homeName" value="${esc(S.homeName)}">
    <label class="l" for="destName">Varış noktası (harita)</label><input id="destName" value="${esc(S.destName)}">
    <span class="eyebrow" style="margin-top:6px">Metro ve yol · İstanbul</span>
@@ -628,10 +631,10 @@ function bindVeri(){
     const had=kilo.some(k=>k.d===o.d);kilo=kilo.filter(k=>k.d!==o.d);kilo.push(o); // aynı tarih: eski kaydın yerine geçer
     save(K.k,kilo);tab='kilo';render();toast(had?'O günün kaydı güncellendi.':'Kilo eklendi.')};
   $('#sets').onclick=()=>{S.utc=$('#utc').checked;
-    ['rateDay','rateLeg','homeMin','buf','prepMin','rideMin','rideMax','walkMin','carMin','shiftLeave','shiftBefore','flightBefore'].forEach(k=>{const v=parseFloat($('#'+k).value);if(!isNaN(v)&&v>=0)S[k]=v});
+    ['rateDay','rateDayEu','rateLeg','homeMin','buf','prepMin','rideMin','rideMax','walkMin','carMin','shiftLeave','shiftBefore','flightBefore'].forEach(k=>{const v=parseFloat($('#'+k).value);if(!isNaN(v)&&v>=0)S[k]=v});
     const g=parseFloat($('#goal').value);if(g>30&&g<300)S.goal=g;
     const b=parseFloat($('#boy').value);if(b>1&&b<2.5){boy=b;store(K.h,boy)}
-    S.trainList=$('#trainList').value;S.homeName=$('#homeName').value.trim()||DEF.homeName;S.destName=$('#destName').value.trim()||DEF.destName;
+    S.trainList=$('#trainList').value;S.euApt=$('#euApt').value.toUpperCase();S.homeName=$('#homeName').value.trim()||DEF.homeName;S.destName=$('#destName').value.trim()||DEF.destName;
     save(K.s,S);toast(b>1&&b<2.5?'Ayarlar kaydedildi.':'Ayarlar kaydedildi; boy metre cinsinden olmalı (örn. 1.77).')};
   $('#exp').onclick=()=>(store('rk_bk',Date.now()),showText('#expout',JSON.stringify({roster,kilo,boy,set:S,moves},null,1),'roster-kilo-yedek.json','Yedek metni. Kopyalayıp Notlar\'a ya da kendine e-postaya yapıştırarak sakla.'));
   $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;let tx='';try{tx=await f.text()}catch(_){}importJson(tx)};
