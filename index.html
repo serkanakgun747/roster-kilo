@@ -59,6 +59,16 @@ h2{font:700 13px var(--f-disp);letter-spacing:.14em;text-transform:uppercase;col
 .hero{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--cyan);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
 .hero.soon{border-top-color:var(--amber)}.hero .cd{font:700 40px/1 var(--f-disp);font-variant-numeric:tabular-nums}
 .hero.soon .cd{color:var(--amber)}
+.card.top{border-top:3px solid var(--cyan)}.card.top.soon{border-top-color:var(--amber)}
+.card .hd{display:flex;flex-direction:column;gap:4px;padding-bottom:10px;border-bottom:1px solid var(--line)}.card .hd .cd{font:700 40px/1 var(--f-disp);font-variant-numeric:tabular-nums}.card.top.soon .hd .cd{color:var(--amber)}
+.fold{border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.fold>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 2px;font:600 13px var(--f-disp);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan)}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary::after{content:"\25B8";color:var(--mute);font-size:14px;transition:transform .15s}.fold[open]>summary::after{transform:rotate(90deg)}
+.fold>.in{display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
+.mn{position:relative;flex-shrink:0}.mn>summary{list-style:none;cursor:pointer;font:700 20px/1 var(--f-disp);color:var(--mute);padding:2px 10px 8px;border-radius:6px;letter-spacing:.05em}.mn>summary::-webkit-details-marker{display:none}
+.mn[open]>summary{color:var(--fg);background:var(--sunk)}
+.mn>.acts{position:absolute;right:0;top:calc(100% + 4px);flex-direction:column;align-items:stretch;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;z-index:4;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.dayp{display:flex;flex-direction:column;gap:8px}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .day{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;min-height:74px}
 .day.now{border-color:var(--cyan);background:var(--cyan-bg)}
@@ -98,7 +108,7 @@ textarea.out{font:12px var(--f-mono);height:130px}
 </style></head><body>
 <header><div class="wrap"><h1>Roster &amp; Kilo</h1><span id="sync" class="sync">Çevrimdışı sürüm</span></div></header>
 <main id="app" class="wrap"></main><div id="toast" role="status"></div>
-<nav><button data-t="bugun">Bugün</button><button data-t="roster">Roster</button><button data-t="kilo">Kilo</button><button data-t="veri">Veri</button></nav>
+<nav><button data-t="bugun">Bugün</button><button data-t="kilo">Kilo</button><button data-t="veri">Veri</button></nav>
 <script>
 const K={r:'rk_roster',k:'rk_kilo',h:'rk_boy',s:'rk_set'};
 const DEF={utc:false,rateDay:0,rateDayEu:0,rateLeg:0,layDays:true,base:'IST',goal:85,who:'',homeMin:10,buf:5,shiftLeave:75,rideMin:25,rideMax:30,prepMin:45,walkMin:15,carMin:45,
@@ -172,7 +182,7 @@ const fTrt=iso=>{const t=trt(new Date(iso).getTime());return t.slice(8,10)+'.'+t
 const fUtc=iso=>{const d=new Date(iso).toISOString();return d.slice(8,10)+'.'+d.slice(5,7)+' '+d.slice(11,16)+' UTC'};
 const rng=(r,f)=>{let a=f(r.bas),b=f(r.bit);const u=a.endsWith(' UTC');if(u){a=a.slice(0,-4);b=b.slice(0,-4)}return a+' → '+(a.slice(0,5)===b.slice(0,5)?b.slice(6):b)+(u?' UTC':'')}; // bitiş başka gündeyse tarihi de yazar
 const dur=ms=>{const m=Math.max(0,Math.round(ms/MIN)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?d+' gün '+h+' sa':h?h+' sa '+m%60+' dk':m+' dk'};
-let tab='bugun',monthSel=new Date().toISOString().slice(0,7),editR=null,PREV=null,daySel=null; // daySel: gün şeridinde dokunulan görev günü
+let tab='bugun',monthSel=new Date().toISOString().slice(0,7),editR=null,PREV=null,daySel=null,heroI=null; // daySel: gün şeridinde dokunulan görev günü
 
 /* ---------- Metro planlayıcı (İstanbul saati) ---------- */
 // M11 Halkalı Stadı → Kargo Terminali. Sefer 06:00–00:40; yoğun saatte 15, diğer saatlerde 20 dk'da bir;
@@ -212,15 +222,14 @@ const tzName=()=>{const n=tzId(),o=offMin(),h=Math.floor(Math.abs(o)/60),m=Math.
 const mapsUrl=()=>'https://www.google.com/maps/dir/?api=1'+(S.homeName?'&origin='+encodeURIComponent(S.homeName):'')+'&destination='+encodeURIComponent(S.destName)+'&travelmode=driving';
 const planShown=r=>!r.noPlan&&(atHome()||dayOf(new Date(r.bas).getTime())>dayOf(Date.now()));
 function planHtml(r){
-  if(r.noPlan)return '<div class="go quiet">Yurt dışı kalkış: İstanbul yol planı yok.</div>';
-  if(!planShown(r))return '<div class="go quiet">Şu an Türkiye saatinde değilsin ('+esc(tzName())+'): İstanbul planı gizlendi.</div>';
+  if(!planShown(r))return ''; // yurt dışı kalkış ya da yurt dışındayken İstanbul yol planı gösterilmez
   // Tek seçenek gösterilir: Tren ya da Araba (seçim ayarlarda saklanır). Metro yetişmiyorsa araba. Uzak günlerde plan kapalı gelir, dokununca açılır.
   const p=plan(r),ul=S.ulasim==='araba'||!p.m?'araba':'tren';
   const tg=`<div class="seg" role="group" aria-label="Ulaşım"><button class="${ul==='tren'?'on':''}" data-ul="tren">Tren</button><button class="${ul==='araba'?'on':''}" data-ul="araba">Araba</button></div>`;
   const car=`<div class="row" style="align-items:center"><div>Kalk <b class="t">${p.tag(p.wakeCar)}</b> · evden çık <b class="t">${p.tag(p.car)}</b> <span class="mu">~${S.carMin} dk, trafiğe pay bırak</span></div><a class="mapb" href="${esc(mapsUrl())}" target="_blank" rel="noopener">Harita</a></div>`;
   const body=ul==='tren'?metroLine(p):(p.m||S.ulasim==='araba'?'':'<div class="err">Metro bu saate yetişmiyor (ilk tren 06:07, son tren 23:52). Araba ile git.</div>')+car;
   const inner=`<div class="go"><div class="row" style="align-items:center"><span class="eyebrow">Yol · İstanbul saati</span>${tg}</div><div>${r.tip==='Vardiya'?'Ofiste':'Meydanda'} olunacak <b class="t">${p.tag(p.target)}</b></div>${body}</div>`;
-  return Date.parse(r.bas)-Date.now()<DAY?inner:`<details class="dt"><summary>Yol planı</summary>${inner}</details>`}
+  return Date.parse(r.bas)-Date.now()<DAY?inner:`<details class="dt" data-k="p${r.bas}"${opn('p'+r.bas)}><summary>Yol planı</summary>${inner}</details>`}
 
 /* ---------- Beslenme: günde 2 öğün, ekmek/pirinç/karbonhidrat yok ---------- */
 const DIET={kcal:'1.400 (1.300–1.500)',prot:110,pmeal:'45–55',water:'2–3 L',snack:['150 g süzme yoğurt veya lor (≈15 g protein)','2 haşlanmış yumurta (≈12 g protein)','1 su bardağı kefir + 30 g peynir (≈15 g protein)','100 g lor + 5-6 badem (≈14 g protein)']};
@@ -229,7 +238,7 @@ ev:['Fırın tavuk göğüs/but 200 g + zeytinyağlı yeşillik salatası + 100 
 ucak:['İkramda tavuk/balık/et kısmını ye; pilav, makarna, ekmek, tatlıyı ayır; salata ve yoğurt/peynir varsa al (hedef ≈40 g protein)','Yanında hazır: haşlanmış yumurta (3) + 60 g peynir + hindi dilimi + salatalık-domates (≈40 g protein)','İkram menüsünde protein + sebze seç, yan yemekteki patates/pilavı alma, salatayı bol tut (≈35–40 g protein)','Hazır protein kutusu: 150 g tavuk/hindi dilimi + peynir + yeşillik, ekmeksiz (≈40 g protein)'],
 dis:['Izgara tavuk/köfte/kebap 200 g; pilav, ekmek, lavaş, patates hariç + çoban salata + cacık (≈45 g protein)','Izgara balık ya da tavuk şiş + yeşil salata, ekmek yok (≈45 g protein)','Döner/kebap tabağında sadece et + salata, lavaş ve pilav yok (≈40 g protein)','Market: 3 haşlanmış yumurta, peynir, hindi füme, salatalık-domates, yoğurt (≈40 g protein)','Restoranda ızgara et/tavuk + bol salata; yan olarak sebze iste, patates/pilavı alma (≈45 g protein)','Tavuk salata, kruton yok, sosu ayrı ve şekersiz iste (≈35 g protein)']};
 const snackOf=(day,n)=>DIET.snack[(day+n)%DIET.snack.length];
-const dietCard=()=>`<div class="card"><span class="eyebrow">Günlük hedef</span><div class="tiles"><div class="tile"><div class="n">1.400</div><div class="mu">kcal</div></div><div class="tile"><div class="n">${DIET.prot} g</div><div class="mu">protein</div></div><div class="tile"><div class="n">${DIET.water}</div><div class="mu">su</div></div></div><div class="mu">Öğün başı ${DIET.pmeal} g protein + 1 ara protein · lif 25-30 g · direnç antrenmanı haftada en az 2 gün</div></div>`;
+const dietCard=()=>fold('diet','Günlük hedef',`<div class="tiles"><div class="tile"><div class="n">1.400</div><div class="mu">kcal</div></div><div class="tile"><div class="n">${DIET.prot} g</div><div class="mu">protein</div></div><div class="tile"><div class="n">${DIET.water}</div><div class="mu">su</div></div></div><div class="mu">Öğün başı ${DIET.pmeal} g protein + 1 ara protein · lif 25-30 g · direnç antrenmanı haftada en az 2 gün</div>`+mealNote);
 const pickM=(a,day,n)=>a[(day+n*2)%a.length];
 function mealsFor(r){ // [zaman, açıklama, uçuş mu]
   const s=new Date(r.bas).getTime(),e=new Date(r.bit).getTime();
@@ -286,16 +295,17 @@ function detailHtml(r,raw){
   const v=r.tip==='Vardiya',ek=r.ekip?`<div class="go"><span class="eyebrow">${v?'Vardiyada kimler var':'Ekip'}</span><div>${esc(r.ekip)}</div>${kisiHtml(r.ekip)}</div>`:'';
   let body='';
   if(v)body=movesHtml(r);
-  else{const t=tourLegs(r);if(t.length>1)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (Lokal)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="utc">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="loc">(${tLoc(x.bas)}–${tLoc(x.bit)} Lokal)</span> ${esc(x.not)}</div>`).join('')}</div>`}
+  else{const t=tourLegs(r),f=t.find(x=>Date.parse(x.bit)>=Date.now())||t[0];if(t.length>1&&f.bas===r.bas)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (Lokal)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="utc">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="loc">(${tLoc(x.bas)}–${tLoc(x.bit)} Lokal)</span> ${esc(x.not)}</div>`).join('')}</div>`}
   if(!ek&&!body)return '';
   const op=Date.parse(r.bas)-Date.now()<DAY&&Date.parse(r.bit)>Date.now(); // başlamak üzere ya da süren görevde detay açık gelir
-  return raw?ek+body:`<details class="dt"${op?' open':''}><summary>${v?'Ekip ve uçaklar':'Ekip ve uçuş programı'}</summary>${ek}${body}</details>`}
+  const lb=v?(ek&&body?'Ekip ve uçaklar':ek?'Ekip':'Vardiyadaki uçaklar'):(ek&&body?'Ekip ve uçuş programı':ek?'Ekip':'Uçuş programı');
+  return raw?ek+body:`<details class="dt" data-k="d${r.bas}"${opn('d'+r.bas,op)}><summary>${lb}</summary>${ek}${body}</details>`}
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
-function rosterItem(r,i){
+function rosterItem(r,i,top){
   const [a,b]=S.utc?[fUtc,fTrt]:[fTrt,fUtc]; // vardiya her zaman İstanbul saatiyle
-  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,a)}${a===fTrt?' İstanbul':''}</div><div class="mu mono${b===fUtc?' utc':''}">${rng(r,b)}${b===fTrt?' İstanbul':''}</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div><div class="mu mono">Uçak başında ${(t=>fUtc(t).slice(6)+' · '+fLocal(t).slice(6)+' Lokal')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`;
-  return `<article class="card duty ${cls(r.tip)}"><div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></div>${planHtml(r)}${detailHtml(r)}</article>`}
+  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,a)}${a===fTrt?' İstanbul':''}</div><div class="mu mono${b===fUtc?' utc':''}">${rng(r,b)}${b===fTrt?' İstanbul':''}</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div>${planShown(r)?'':`<div class="mu mono">Uçak başında ${(t=>fUtc(t).slice(6)+' · '+fLocal(t).slice(6)+' Lokal')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`}`; // İstanbul yol planı varsa 'Meydanda olunacak' orada
+  return `<article class="card duty ${cls(r.tip)}${top?' top'+(top.soon?' soon':''):''}">${top?'<div class="hd">'+top.h+'</div>':''}<div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><details class="mn"><summary aria-label="Düzenle ya da sil">⋯</summary><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></details></div>${planHtml(r)}${detailHtml(r)}</article>`}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
    Gün sayısı resmi harcırah tablosundan (yatiGun). Tur (bacaklarıyla birlikte) başladığı aya yazılır.
    Yatışların hepsi Avrupa meydanındaysa (S.euApt) günlük € harcırah (S.rateDayEu), değilse $ (S.rateDay). */
@@ -323,31 +333,31 @@ function pay(){
   return{days,daysEu,eur:daysEu*S.rateDayEu,legs:legsA.length,total:days*S.rateDay+legsA.length*S.rateLeg,block:hrs(legsA),shifts:sh.length,shiftH:hrs(sh),list};
 }
 const visible=()=>roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya').sort((a,b)=>a.bas.localeCompare(b.bas));
-function heroHtml(sorted,now){
-  const cur=sorted.find(r=>Date.parse(r.bas)<=now&&Date.parse(r.bit)>=now);
-  if(cur)return `<div class="hero"><span class="eyebrow">Şu an görevdesin</span><div><span class="pill ${cls(cur.tip)}">${esc(cur.tip)}</span> <b>${esc(cur.not)}</b></div><div class="cd">${dur(Date.parse(cur.bit)-now)}</div><div class="mu">görevin bitmesine kalan süre</div></div>`;
-  const nx=sorted.find(r=>Date.parse(r.bas)>now);
-  if(!nx)return `<div class="hero"><span class="eyebrow">Sıradaki görev</span><div class="mu">Kayıtlı görev yok. Veri sekmesinden programını ekle.</div></div>`;
-  const s=Date.parse(nx.bas),p=planShown(nx)?plan(nx):null,tr=p&&p.leave!==null&&S.ulasim!=='araba',leave=p?(tr?p.leave:p.car):null,wake=p?(tr?p.wake:p.wakeCar):null,ref=leave&&leave>now?leave:s;
-  const what=ref===s?'görevin başlamasına':tr?'evden çıkışa (tren)':'evden çıkışa (araba)';
-  return `<div class="hero${ref-now<2*HR?' soon':''}"><span class="eyebrow">Sıradaki görev</span><div><span class="pill ${cls(nx.tip)}">${esc(nx.tip)}</span> <b>${esc(nx.not)}</b></div><div class="cd">${dur(ref-now)}</div>
-  <div class="mu">${what} · ${nx.tip==='Vardiya'?`<span class="mono">${fTrt(nx.bas)} İstanbul</span>`:`<span class="mono utc">${fUtc(nx.bas)}</span> · <span class="mono">${fLocal(nx.bas)} Lokal</span>`}${leave&&ref!==s?` · kalk <span class="mono">${hhmm(wake)}</span> · evden çıkış <span class="mono">${hhmm(leave)}</span>`:''}</div></div>`}
+/* Açılır-kapanır bölümler: açık/kapalı durumu sayfa yenilense de korunur */
+const OPEN={},opn=(k,d)=>(k in OPEN?OPEN[k]:d)?' open':'';
+const fold=(k,t,body,d)=>`<details class="fold" data-k="${k}"${opn(k,d)}><summary>${t}</summary><div class="in">${body}</div></details>`;
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.k)OPEN[d.dataset.k]=d.open},true);
+/* Üst kartın sayaç başlığı: süren görevde bitişe, sıradakinde evden çıkışa (yoksa başlangıca) kalan süre */
+function heroHead(r,now,cur){
+  if(cur)return {soon:false,h:`<span class="eyebrow">Şu an görevdesin</span><div class="cd">${dur(Date.parse(r.bit)-now)}</div><div class="mu">görevin bitmesine kalan süre</div>`};
+  const s=Date.parse(r.bas),p=planShown(r)?plan(r):null,tr=p&&p.leave!==null&&S.ulasim!=='araba',leave=p?(tr?p.leave:p.car):null,ref=leave&&leave>now?leave:s;
+  const what=ref===s?'görevin başlamasına':`evden çıkışa · <b class="loc">${hhmm(leave)}</b> (${tr?'tren':'araba'})`;
+  return {soon:ref-now<2*HR,h:`<span class="eyebrow">Sıradaki görev${atHome()?'':' · Lokal saat '+esc(tzName())}</span><div class="cd">${dur(ref-now)}</div><div class="mu">${what}</div>`};
+}
 function weekHtml(){
-  const DN=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],t0=Date.now(),today=dayOf(t0);
+  const pn=dayPanel(),DN=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],t0=Date.now(),today=dayOf(t0);
   const cells=[...Array(7).keys()].map(k=>{const d=dayOf(t0+k*DAY),it=roster.filter(r=>dayOf(Date.parse(r.bas))===d).sort((a,b)=>a.bas.localeCompare(b.bas));
     const chip=r=>{const rt=routeOf(r);return `<span class="ch ${cls(r.tip)}">${r.tip==='Vardiya'?hhmm(Date.parse(r.bas)):rt?rt[1]:r.tip==='PASS'?'PASS':'UÇUŞ'}</span>`};
     const tg=it.length?'button':'div',at=it.length?` data-day="${d}" aria-label="${+d.slice(8)} günündeki görevler"`:'';
     return `<${tg} class="day${d===today?' now':''}${d===daySel?' sel':''}"${at}><span class="dn">${DN[new Date(d+'T12:00:00Z').getUTCDay()]}</span><span class="dd">${+d.slice(8)}</span>${it.slice(0,2).map(chip).join('')}${it.length>2?'<span class="mu">+'+(it.length-2)+'</span>':''}</${tg}>`});
-  return `<div class="week" aria-label="Önümüzdeki 7 gün">${cells.join('')}</div>${dayPanel()}`}
-/* Gün şeridinde görev gününe dokununca: o günün görevleri; vardiyada ekip + vardiyadaki uçaklar, uçuşta ekip + uçuş programı */
+  return `<div class="week" aria-label="Önümüzdeki 7 gün">${cells.join('')}</div>${pn}`}
+/* Gün şeridinde görev gününe dokununca: o günün görev kartları (üstteki kart tekrar edilmez; yalnız o varsa sayfa başına kaydırılır) */
 function dayPanel(){
   if(!daySel)return '';
-  const seen=new Set(),it=roster.map((r,i)=>({...r,i})).filter(r=>dayOf(Date.parse(r.bas))===daySel).sort((a,b)=>a.bas.localeCompare(b.bas))
-    .filter(r=>{if(r.tip==='Vardiya')return true;const k=(tourLegs(r)[0]||r).bas;if(seen.has(k))return false;seen.add(k);return true}); // aynı turun bacakları tek kartta
+  const it=roster.map((r,i)=>({...r,i})).filter(r=>dayOf(Date.parse(r.bas))===daySel&&r.i!==heroI&&(atHome()||r.tip!=='Vardiya'||daySel>dayOf(Date.now()))).sort((a,b)=>a.bas.localeCompare(b.bas));
   if(!it.length){daySel=null;return ''}
   const DN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
-  return `<div class="card"><div class="row" style="align-items:center"><span class="eyebrow">${dstr(daySel)} ${DN[new Date(daySel+'T12:00:00Z').getUTCDay()]}</span><button class="x" data-day="${daySel}">Kapat</button></div>${it.map(r=>{const v=r.tip==='Vardiya';
-    return `<div style="display:flex;flex-direction:column;gap:6px"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span> <b>${esc(r.not)}</b></div>${v?`<div class="tm">${rng(r,fTrt)} İstanbul</div><div class="mu mono utc">${rng(r,fUtc)}</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div>`}${detailHtml(r,true)||'<div class="go quiet">Ekip ve uçak bilgisi kayıtlı değil.</div>'}</div>`}).join('')}</div>`}
+  return `<div id="dayp" class="dayp"><div class="row" style="align-items:center"><span class="eyebrow">${dstr(daySel)} ${DN[new Date(daySel+'T12:00:00Z').getUTCDay()]}</span><button class="x" data-day="${daySel}">Kapat</button></div>${it.map(r=>rosterItem(r,r.i)).join('')}</div>`}
 function kiloTile(){
   const sn=[...kilo].sort((a,b)=>a.d.localeCompare(b.d)),son=sn.at(-1);
   if(!son)return `<div class="card"><span class="eyebrow">Kilo</span><div class="mu">Henüz kayıt yok. Veri sekmesinden ekle.</div></div>`;
@@ -356,27 +366,24 @@ function kiloTile(){
   <div class="bar" role="img" aria-label="Hedefe ilerleme yüzde ${Math.round(pct)}"><i style="width:${pct.toFixed(0)}%"></i></div>
   <div class="mu">BMI ${bmi(son.kg)} · 7 gün ortalaması ${tr.toFixed(1)} kg · yolun %${Math.round(pct)}'i tamam${tr>S.goal?' · kalan '+(tr-S.goal).toFixed(1)+' kg':''}</div></div>`}
 function viewBugun(){
-  // Türkiye dışındayken İstanbul vardiyaları gizlenir; sadece bulunduğun yerdeki görevler (uçuşlar) görünür
-  const now=Date.now(),sorted=visible(),today=new Date().toDateString();
-  const bu=sorted.filter(r=>new Date(r.bit)>=now&&(new Date(r.bas).toDateString()===today||new Date(r.bas)<=now)); // biten görevler Bugün'de görünmez, Roster'da kalır
-  const next=sorted.find(r=>new Date(r.bas)>now&&!bu.includes(r));
-  return `${heroHtml(sorted,now)}${weekHtml()}
-  <h2>Bugün <span class="mu" style="letter-spacing:0;text-transform:none;font-family:var(--f-body)">· Lokal saat ${esc(tzName())}</span></h2>
-  ${bu.length?bu.map(r=>rosterItem(r,r.i)).join(''):`<div class="card empty">${sorted.some(r=>new Date(r.bit)<now&&new Date(r.bit).toDateString()===today)?'Bugünkü görev tamamlandı.':atHome()?'Bugün kayıtlı vardiya ya da uçuş yok.':'Bugün bulunduğun yerde görev yok.'}</div>`}
-  ${next?`<h2>Sıradaki</h2>${rosterItem(next,next.i)}`:''}
-  ${kiloTile()}${dietCard()}${mealNote}`}
-function viewRoster(){
-  // Türkiye dışındayken bugünün (ve geçmişin) İstanbul vardiyaları gizlenir; sonraki günlerinki görünür
-  const today=dayOf(Date.now());
-  const s=roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya'||dayOf(new Date(r.bas).getTime())>today).sort((a,b)=>a.bas.localeCompare(b.bas)),p=pay(),nw=Date.now(),up=s.filter(r=>Date.parse(r.bit)>=nw),past=s.filter(r=>Date.parse(r.bit)<nw).reverse();
-  return `<div class="card"><div class="row" style="align-items:center"><span class="eyebrow">Ay özeti</span><input type="month" id="ms" value="${monthSel}" style="width:auto" aria-label="Ay"></div>
+  // Üstte en yakın görev (süren ya da sıradaki) sayaçla tek kart; altında gün şeridi, kapalı listeler ve Ay özeti.
+  // Türkiye dışındayken İstanbul vardiyaları gizlenir; sonraki günlerinki kapalı listede kalır.
+  const now=Date.now(),sorted=visible(),today=dayOf(now);
+  const cur=sorted.find(r=>Date.parse(r.bas)<=now&&Date.parse(r.bit)>=now),top=cur||sorted.find(r=>Date.parse(r.bas)>now);
+  heroI=top?top.i:null;
+  const all=roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya'||dayOf(Date.parse(r.bas))>today).sort((a,b)=>a.bas.localeCompare(b.bas));
+  const up=all.filter(r=>Date.parse(r.bit)>=now&&r.i!==heroI),past=all.filter(r=>Date.parse(r.bit)<now).reverse();
+  return `${top?rosterItem(top,top.i,heroHead(top,now,!!cur)):'<div class="card empty">Kayıtlı görev yok. Veri sekmesinden programını ekle.</div>'}
+  ${weekHtml()}
+  ${up.length?fold('up','Sonraki görevler ('+up.length+')',up.map(r=>rosterItem(r,r.i)).join('')):''}
+  ${past.length?fold('past','Geçmiş görevler ('+past.length+')',past.map(r=>rosterItem(r,r.i)).join('')):''}
+  ${fold('ay','Ay özeti',ayOzeti())}`}
+function ayOzeti(){
+  const p=pay();
+  return `<div class="row" style="align-items:center"><span class="mu">Ay</span><input type="month" id="ms" value="${monthSel}" style="width:auto" aria-label="Ay"></div>
   <div class="tiles"><div class="tile"><div class="n">$${fmN(p.total)}</div>${p.eur?`<div class="n">€${fmN(p.eur)}</div>`:''}<div class="mu">tahmini ücret${p.eur?' · € Avrupa harcırahı':''}</div></div><div class="tile"><div class="n">${p.block.toFixed(1)} sa</div><div class="mu">${p.legs} uçuş bacağı</div></div><div class="tile"><div class="n">${p.shifts}</div><div class="mu">vardiya · ${p.shiftH.toFixed(0)} sa</div></div></div>
-  <div class="mu">${fmD(p.days)} gün × $${S.rateDay}${p.daysEu?` + ${fmD(p.daysEu)} gün × €${S.rateDayEu}`:''} + ${p.legs} bacak × $${S.rateLeg}. Harcırah resmi tabloya göre. Yatı (bacaklar arasında 8 saatten uzun yer süresi): ${esc(S.base)} kalkışından ${esc(S.base)} inişine 18–30 sa 1 gün, 30–36 sa 1½ gün, 36 sa ve üstü 2 gün; sonrasında her 24 saatte aynı basamaklar. Günübirlik gidiş-dönüşte harcırah yok, yalnız bacak parası. Avrupa meydanında € (liste Ayarlar'da), diğerlerinde $. PASS bacağı sayılmaz. Tur başladığı aya yazılır.</div>
-  ${p.list.length?`<span class="eyebrow">Tur dökümü</span><div style="display:flex;flex-direction:column;gap:6px">${p.list.map(t=>`<div class="row mu" style="align-items:baseline;flex-wrap:wrap"><span><b class="mono" style="color:var(--fg)">${fUtc(t.bas).slice(0,5)}</b> ${esc(t.path)}${t.open?' (dönüş girilmedi)':''}<br>${dur(t.span)} · ${t.yat?'yatı '+esc(t.lay.join(', ')):'günübirlik'}${t.eu?' (Avrupa)':''}</span><span class="mono" style="white-space:nowrap;color:var(--fg)">${t.eu?`${fmD(t.d)} gün €${fmN(t.d*S.rateDayEu)} + ${t.legs} bacak $${fmN(t.legs*S.rateLeg)}`:`${t.d?fmD(t.d)+' gün + ':''}${t.legs} bacak = $${fmN(t.d*S.rateDay+t.legs*S.rateLeg)}`}</span></div>`).join('')}</div>`:''}</div>
-  <div class="grid"><button class="btn s" id="clrpast">2 aydan eskiyi sil</button><button class="btn s" id="ics">Takvim metni</button></div><div id="icsout"></div>
-  ${s.length?'':'<div class="card empty">Roster boş. Veri sekmesinden programını ekle.</div>'}${up.map(r=>rosterItem(r,r.i)).join('')}${s.length&&!up.length?'<div class="card empty">Önümüzde kayıtlı görev yok.</div>':''}
-  ${past.length?`<details class="card"><summary class="eyebrow" style="cursor:pointer">Geçmiş görevler (${past.length})</summary><div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">${past.map(r=>rosterItem(r,r.i)).join('')}</div></details>`:''}`}
-
+  ${p.list.length?`<span class="eyebrow">Tur dökümü</span><div style="display:flex;flex-direction:column;gap:6px">${p.list.map(t=>`<div class="row mu" style="align-items:baseline;flex-wrap:wrap"><span><b class="mono" style="color:var(--fg)">${fUtc(t.bas).slice(0,5)}</b> ${esc(t.path)}${t.open?' (dönüş girilmedi)':''}<br>${dur(t.span)} · ${t.yat?'yatı '+esc(t.lay.join(', ')):'günübirlik'}${t.eu?' (Avrupa)':''}</span><span class="mono" style="white-space:nowrap;color:var(--fg)">${t.eu?`${fmD(t.d)} gün €${fmN(t.d*S.rateDayEu)} + ${t.legs} bacak $${fmN(t.legs*S.rateLeg)}`:`${t.d?fmD(t.d)+' gün + ':''}${t.legs} bacak = $${fmN(t.d*S.rateDay+t.legs*S.rateLeg)}`}</span></div>`).join('')}</div>`:''}
+  <details class="dt" data-k="kural"${opn('kural')}><summary>Hesap kuralı</summary><div class="mu">${fmD(p.days)} gün × $${S.rateDay}${p.daysEu?` + ${fmD(p.daysEu)} gün × €${S.rateDayEu}`:''} + ${p.legs} bacak × $${S.rateLeg}. Harcırah resmi tabloya göre. Yatı (bacaklar arasında 8 saatten uzun yer süresi): ${esc(S.base)} kalkışından ${esc(S.base)} inişine 18–30 sa 1 gün, 30–36 sa 1½ gün, 36 sa ve üstü 2 gün; sonrasında her 24 saatte aynı basamaklar. Günübirlik gidiş-dönüşte harcırah yok, yalnız bacak parası. Avrupa meydanında € (liste Ayarlar'da), diğerlerinde $. PASS bacağı sayılmaz. Tur başladığı aya yazılır.</div></details>`}
 /* ---------- ICS ---------- */
 const icsT=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
 const icsE=s=>String(s).replace(/([,;\\])/g,'\\$1').replace(/\r?\n/g,'\\n');
@@ -419,8 +426,7 @@ function viewKilo(){
   <div class="card"><canvas id="cv" role="img" aria-label="Kilo grafiği"></canvas>
   <div class="leg"><span><i style="background:var(--cyan)"></i>ölçüm</span><span><i style="background:var(--green)"></i>7 gün trend</span><span><i style="background:var(--amber)"></i>hedef</span></div>
   <div class="mu">İlk kayıttan bu yana <b style="color:${col(+fark)}">${fark??'-'} kg</b>${hf!==null?` · son 7 gün trend farkı <b style="color:${col(hfN)}">${hf} kg</b>`:''}</div></div>
-  <div class="mu">Düzeltmek için aynı tarihe yeniden kayıt gir; eskisinin yerine geçer.</div>
-  ${[...s].reverse().map(k=>`<div class="card"><div class="row" style="align-items:center"><div><b>${dstr(k.d)}</b> · <span class="mono">${k.kg} kg</span> <span class="tag">BMI ${bmi(k.kg)}</span><div class="mu">${[k.fat!=null&&'Yağ %'+k.fat,k.mus!=null&&'Kas '+k.mus+' kg',k.km!=null&&k.km+' km'].filter(Boolean).join(' · ')}</div></div><button class="x" data-del-k="${kilo.indexOf(k)}">Sil</button></div></div>`).join('')}`}
+  ${fold('kg','Geçmiş ölçümler ('+s.length+')','<div class="mu">Düzeltmek için aynı tarihe yeniden kayıt gir; eskisinin yerine geçer.</div>'+[...s].reverse().map(k=>`<div class="card"><div class="row" style="align-items:center"><div><b>${dstr(k.d)}</b> · <span class="mono">${k.kg} kg</span> <span class="tag">BMI ${bmi(k.kg)}</span><div class="mu">${[k.fat!=null&&'Yağ %'+k.fat,k.mus!=null&&'Kas '+k.mus+' kg',k.km!=null&&k.km+' km'].filter(Boolean).join(' · ')}</div></div><button class="x" data-del-k="${kilo.indexOf(k)}">Sil</button></div></div>`).join(''))}${dietCard()}`}
 function draw(){
   const c=$('#cv');if(!c)return;const dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*dpr;c.height=h*dpr;
   const x=c.getContext('2d');x.scale(dpr,dpr);const s=[...kilo].sort((a,b)=>a.d.localeCompare(b.d));if(!s.length)return;
@@ -514,7 +520,7 @@ async function readProgram(){
 function bindPrev(){
   if($('#padd'))$('#padd').onclick=()=>{const add=PREV.list.filter((p,i)=>{const c=document.querySelector('[data-pk="'+i+'"]');return c&&c.checked}).map(p=>p.r);
     if(!add.length){toast('Eklenecek görev seçilmedi.');return}
-    roster.push(...add);PREV=null;save(K.r,roster);tab='roster';render();toast(add.length+' görev eklendi.')};
+    roster.push(...add);PREV=null;save(K.r,roster);tab='bugun';render();toast(add.length+' görev eklendi.')};
   if($('#pcancel'))$('#pcancel').onclick=()=>{PREV=null;$('#pout').innerHTML=''};
 }
 
@@ -562,6 +568,7 @@ function viewVeri(){
    <textarea id="trainList" rows="2" placeholder="06:05, 06:20">${esc(S.trainList)}</textarea>
    <div class="mu">Boş bırakırsan M11 sefer bilgisi kullanılır (Halkalı Stadı ilk tren 06:07, son tren 23:52; dönüşte Kargo Terminali ilk 06:17, son 00:32; yoğun saatte 15, diğer saatlerde 20 dk'da bir; Cuma ve Cumartesi geceleri 24 saat, 30 dk'da bir). Kesin tarife olmadığı için en kötü bekleme hesaba katılır. Yoğun saat varsayımı: hafta içi 06:30–09:30 ve 16:30–20:00.</div>
    <button class="btn s" id="sets">Ayarları kaydet</button></div>
+  <div class="card"><span class="eyebrow">Takvim ve temizlik</span><div class="grid"><button class="btn s" id="ics">Takvim metni</button><button class="btn s" id="clrpast">2 aydan eskiyi sil</button></div><div id="icsout"></div></div>
   <div class="card"><span class="eyebrow">Yedek</span><div class="mu">${DB?'Veriler hesabında saklanıyor ve cihazların arasında eşitleniyor. Yedek yine de elinin altında olsun.':'Veriler yalnızca bu tarayıcıda duruyor; tarayıcı verisi silinirse kaybolur. Ara sıra yedek al.'} <b>Son yedek: ${(b=>b?Math.floor((Date.now()-b)/DAY)+' gün önce':'hiç alınmadı')(+load('rk_bk',0))}.</b></div>
    <button class="btn s" id="exp">Yedek al (JSON)</button><div id="expout"></div>
    <label class="l" for="imp">Yedekten geri yükle (mevcut kayıtların yerine geçer)</label>
@@ -628,8 +635,8 @@ function bindVeri(){
     let bas=toIso(d,b,z),bit=toIso(d,e,z);if(bit<=bas)bit=new Date(new Date(bit).getTime()+DAY).toISOString();
     const o={tip:$('#rt').value,bas,bit,not:$('#rn').value.trim()};if($('#rnp').checked)o.noPlan=true;
     const ed=editR!==null&&roster[editR];if(ed&&ed.ekip)o.ekip=ed.ekip;if(ed)roster[editR]=o;else roster.push(o);
-    editR=null;save(K.r,roster);tab='roster';render();toast(ed?'Kayıt güncellendi.':'Roster eklendi.')};
-  if($('#rcancel'))$('#rcancel').onclick=()=>{editR=null;tab='roster';render()};
+    editR=null;save(K.r,roster);tab='bugun';render();toast(ed?'Kayıt güncellendi.':'Roster eklendi.')};
+  if($('#rcancel'))$('#rcancel').onclick=()=>{editR=null;tab='bugun';render()};
   $('#kadd').onclick=()=>{const kg=parseFloat($('#kk').value);
     if(!$('#kd').value||!(kg>30&&kg<300)){$('#kerr').textContent='Tarih ve geçerli bir kilo gir (30-300 kg).';return}
     const o={d:$('#kd').value,kg},f=parseFloat($('#kf').value),m=parseFloat($('#km').value),w=parseFloat($('#kw').value);
@@ -649,17 +656,17 @@ function bindVeri(){
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   let html;
-  try{html={bugun:viewBugun,roster:viewRoster,kilo:viewKilo,veri:viewVeri}[tab]()}
+  try{html=({bugun:viewBugun,kilo:viewKilo,veri:viewVeri}[tab]||viewBugun)()}
   catch(e){html='<div class="card err">Bu sekme gösterilemedi ('+esc(e&&e.message)+'). Diğer sekmeler ve Veri › Yedek çalışmaya devam eder.</div>'}
   $('#app').innerHTML=html;
   if(tab==='kilo')draw();
   if(tab==='veri'&&$('#radd'))bindVeri();
-  if(tab==='roster'&&$('#ms')){$('#ms').onchange=e=>{monthSel=e.target.value||monthSel;render()};
-    $('#ics').onclick=()=>roster.length?showText('#icsout',makeIcs(),null,'Takvim metni. Sayfa .ics dosyası indiremiyor: metni kopyalayıp "roster.ics" adıyla kaydet ve takvim uygulamasında aç.'):toast('Önce roster ekle.')}
+  if($('#ms'))$('#ms').onchange=e=>{monthSel=e.target.value||monthSel;render()};
+  if($('#ics'))$('#ics').onclick=()=>roster.length?showText('#icsout',makeIcs(),null,'Takvim metni. Sayfa .ics dosyası indiremiyor: metni kopyalayıp "roster.ics" adıyla kaydet ve takvim uygulamasında aç.'):toast('Önce roster ekle.');
 }
 document.addEventListener('click',e=>{
   const t=e.target.closest('nav button');if(t){tab=t.dataset.t;if(tab!=='veri')editR=null;render();scrollTo(0,0);return}
-  const dy=e.target.closest('[data-day]');if(dy){daySel=daySel===dy.dataset.day?null:dy.dataset.day;render();return}
+  const dy=e.target.closest('[data-day]');if(dy){const w=daySel!==dy.dataset.day;daySel=w?dy.dataset.day:null;render();if(w&&!daySel)scrollTo({top:0,behavior:'smooth'});return}
   const ub=e.target.closest('[data-ul]');if(ub){S.ulasim=ub.dataset.ul;save(K.s,S);render();return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.edR!==undefined){editR=+b.dataset.edR;tab='veri';render();scrollTo(0,0);return}
