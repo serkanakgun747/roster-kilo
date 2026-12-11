@@ -207,13 +207,13 @@ function plan(r){
     else if(boardBy>=f)m={board:f,station:f-5*MIN,hw,first:true}; // sefer öncesine düşüyor: yalnızca ilk tren
   }
   const prep=(S.prepMin||0)*MIN;let leave=m?m.station-(S.homeMin+S.buf)*MIN:null,car=target-S.carMin*MIN;
-  if(r.tip==='Vardiya'&&S.shiftLeave>0){const fx=start-S.shiftLeave*MIN;leave=fx;car=fx} // sabit çıkış: vardiyadan X dk önce, tren/araba fark etmez (07:00 → 05:45)
+  if(r.tip==='Vardiya'&&S.shiftLeave>0){const fx=start-S.shiftLeave*MIN;leave=fx;car=fx;if(m)m={...m,station:fx+S.homeMin*MIN,fixed:true}} // istasyon saati sabit çıkıştan hesaplanır // sabit çıkış: vardiyadan X dk önce, tren/araba fark etmez (07:00 → 05:45)
   const tag=ms=>(dayOf(ms)!==dayOf(start)?dayOf(ms).slice(8)+'.'+dayOf(ms).slice(5,7)+' ':'')+hhmm(ms);
   return{target,m,ride,leave,wake:leave===null?null:leave-prep,car,wakeCar:car-prep,tag};
 }
 function metroLine(p){
   if(!p.m)return '<div class="err">Metro bu saate yetişmiyor (Halkalı Stadı ilk tren 06:07, son tren 23:52; gece metrosu yok). Araba ile git.</div>';
-  const m=p.m,how=m.exact?`Tren <b class="t">${p.tag(m.board)}</b> (kendi girdiğin saat).`:m.first?`İlk tren ≈<b class="t">${p.tag(m.board)}</b>. Kaçırırsan sonraki tren geç bırakabilir; riskliyse araba.`:`En geç <b class="t">${p.tag(m.board)}</b> trenine bin. Sefer ${m.hw} dk'da bir; en kötü bekleme hesaba katıldı.`;
+  const m=p.m,how=m.exact?`Tren <b class="t">${p.tag(m.board)}</b> (kendi girdiğin saat).`:m.first?`İlk tren ≈<b class="t">${p.tag(m.board)}</b>. Kaçırırsan sonraki tren geç bırakabilir; riskliyse araba.`:`En geç <b class="t">${p.tag(m.board)}</b> trenine bin. Sefer ${m.hw} dk'da bir${m.fixed?'.':'; en kötü bekleme hesaba katıldı.'}`;
   return `<div>Kalk <b class="t">${p.tag(p.wake)}</b> · evden çık <b class="t">${p.tag(p.leave)}</b> · Halkalı Stadı'nda ol <b class="t">${p.tag(m.station)}</b></div><div class="mu">${how} Yol ${S.rideMin}–${p.ride} dk + ${S.walkMin} dk yürüyüş.</div>`}
 const offMin=()=>-new Date().getTimezoneOffset();
 const tzId=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}};
@@ -229,7 +229,7 @@ function planHtml(r){
   const tg=`<div class="seg" role="group" aria-label="Ulaşım"><button class="${ul==='tren'?'on':''}" data-ul="tren">Tren</button><button class="${ul==='araba'?'on':''}" data-ul="araba">Araba</button></div>`;
   const car=`<div class="row" style="align-items:center"><div>Kalk <b class="t">${p.tag(p.wakeCar)}</b> · evden çık <b class="t">${p.tag(p.car)}</b> <span class="mu">~${S.carMin} dk, trafiğe pay bırak</span></div><a class="mapb" href="${esc(mapsUrl())}" target="_blank" rel="noopener">Harita</a></div>`;
   const body=ul==='tren'?metroLine(p):(p.m||S.ulasim==='araba'?'':'<div class="err">Metro bu saate yetişmiyor (ilk tren 06:07, son tren 23:52). Araba ile git.</div>')+car;
-  const inner=`<div class="go"><div class="row" style="align-items:center"><span class="eyebrow">Yol · ${atHome()?'Lokal saat':'İstanbul saati'}</span>${tg}</div><div>${r.tip==='Vardiya'?'Ofiste':'Meydanda'} olunacak <b class="utc">${zt(p.target)} UTC</b> <span class="loc">(${p.tag(p.target)} ${atHome()?'Lokal':'İstanbul'})</span></div>${body}</div>`;
+  const inner=`<div class="go"><div class="row" style="align-items:center"><span class="eyebrow">Yol · ${atHome()?'Lokal saat':'İstanbul saati'}</span>${tg}</div><div>${r.tip==='Vardiya'?`Ofiste olunacak <b class="t">${p.tag(p.target)}</b>`:`Meydanda olunacak <b class="utc">${zt(p.target)} UTC</b> <span class="loc">(${p.tag(p.target)} ${atHome()?'Lokal':'İstanbul'})</span>`}</div>${body}</div>`;
   return Date.parse(r.bas)-Date.now()<DAY?inner:`<details class="dt" data-k="p${r.bas}"${opn('p'+r.bas)}><summary>Yol planı</summary>${inner}</details>`}
 
 /* ---------- Beslenme: günde 2 öğün, ekmek/pirinç/karbonhidrat yok ---------- */
@@ -309,7 +309,7 @@ function detailHtml(r,raw){
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i,top){
-  const times=r.tip==='Vardiya'?`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fTrt)} ${atHome()?'Lokal':'İstanbul'}</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div>${planShown(r)?'':`<div class="mu mono">Uçak başında ${(t=>'<b class="utc">'+fUtc(t).slice(6)+'</b> <span class="loc">('+fLocal(t).slice(6)+' Lokal)</span>')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`}`; // İstanbul yol planı varsa 'Meydanda olunacak' orada
+  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,fTrt)} İstanbul</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div>${planShown(r)?'':`<div class="mu mono">Uçak başında ${(t=>'<b class="utc">'+fUtc(t).slice(6)+'</b> <span class="loc">('+fLocal(t).slice(6)+' Lokal)</span>')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`}`; // İstanbul yol planı varsa 'Meydanda olunacak' orada
   return `<article class="card duty ${cls(r.tip)}${top?' top'+(top.soon?' soon':''):''}">${top?'<div class="hd">'+top.h+'</div>':''}<div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><details class="mn"><summary aria-label="Düzenle ya da sil">⋯</summary><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></details></div>${planHtml(r)}${detailHtml(r)}</article>`}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
    Gün sayısı resmi harcırah tablosundan (yatiGun). Tur (bacaklarıyla birlikte) başladığı aya yazılır.
@@ -346,7 +346,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.datas
 function heroHead(r,now,cur){
   if(cur)return {soon:false,h:`<span class="eyebrow">Şu an görevdesin</span><div class="cd">${dur(Date.parse(r.bit)-now)}</div><div class="mu">görevin bitmesine kalan süre</div>`};
   const s=Date.parse(r.bas),p=planShown(r)?plan(r):null,tr=p&&p.leave!==null&&S.ulasim!=='araba',leave=p?(tr?p.leave:p.car):null,ref=leave&&leave>now?leave:s;
-  const what=ref===s?'görevin başlamasına':`evden çıkışa · <b class="utc">${zt(leave)} UTC</b> <span class="loc">(${hhmm(leave)} ${atHome()?'Lokal':'İstanbul'})</span> · ${tr?'tren':'araba'}`;
+  const what=ref===s?'görevin başlamasına':r.tip==='Vardiya'?`evden çıkışa · <b class="loc">${hhmm(leave)}</b> İstanbul · ${tr?'tren':'araba'}`:`evden çıkışa · <b class="utc">${zt(leave)} UTC</b> <span class="loc">(${hhmm(leave)} ${atHome()?'Lokal':'İstanbul'})</span> · ${tr?'tren':'araba'}`;
   return {soon:ref-now<2*HR,h:`<span class="eyebrow">Sıradaki görev${atHome()?'':' · Lokal saat '+esc(tzName())}</span><div class="cd">${dur(ref-now)}</div><div class="mu">${what}</div>`};
 }
 function weekHtml(){
