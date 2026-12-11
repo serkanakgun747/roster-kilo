@@ -296,12 +296,12 @@ function kisiHtml(t){
 function ekipTxt(r){
   return esc(r.ekip).replace(/Görev (\d\d):(\d\d)[–-](\d\d):(\d\d) UTC(?: \([^)]*\))?/,(m,a,b,c,d)=>{
     const t0=new Date(r.bas),s=Date.UTC(t0.getUTCFullYear(),t0.getUTCMonth(),t0.getUTCDate(),+a,+b),st=s>t0.getTime()?s-DAY:s,len=((+c*60+ +d)-(+a*60+ +b)+1440)%1440||1440,en=st+len*MIN;
-    return `Görev <b class="utc">${a}:${b}–${c}:${d} UTC</b> <span class="loc">(${tLoc(st)}–${tLoc(en)} Lokal)</span>`})}
+    return `Görev <b class="utc">${a}:${b}–${c}:${d} UTC</b> <span class="loc">(${r.tip==='Vardiya'?tLoc(st)+'–'+tLoc(en)+' Lokal':locPair(r,st,en)})</span>`})}
 function detailHtml(r,raw){
   const v=r.tip==='Vardiya',ek=r.ekip?`<div class="go"><span class="eyebrow">${v?'Vardiyada kimler var':'Ekip'}</span><div>${ekipTxt(r)}</div>${kisiHtml(r.ekip)}</div>`:'';
   let body='';
   if(v)body=movesHtml(r);
-  else{const t=tourLegs(r),f=t.find(x=>Date.parse(x.bit)>=Date.now())||t[0];if(t.length>1&&f.bas===r.bas)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (Lokal)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="utc">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="loc">(${tLoc(x.bas)}–${tLoc(x.bit)} Lokal)</span> ${esc(x.not)}</div>`).join('')}</div>`}
+  else{const t=tourLegs(r),f=t.find(x=>Date.parse(x.bit)>=Date.now())||t[0];if(t.length>1&&f.bas===r.bas)body=`<div class="go"><span class="eyebrow">Uçuş programım · UTC (meydan saati)</span>${t.map(x=>`<div${x.bas===r.bas?' style="font-weight:600"':''}>${fUtc(x.bas).slice(0,5)} <b class="utc">${fUtc(x.bas).slice(6,11)}–${fUtc(x.bit).slice(6,11)} UTC</b> <span class="loc">(${locPair(x,Date.parse(x.bas),Date.parse(x.bit))})</span> ${esc(x.not)}</div>`).join('')}</div>`}
   if(!ek&&!body)return '';
   const op=Date.parse(r.bas)-Date.now()<DAY&&Date.parse(r.bit)>Date.now(); // başlamak üzere ya da süren görevde detay açık gelir
   const lb=v?(ek&&body?'Ekip ve uçaklar':ek?'Ekip':'Vardiyadaki uçaklar'):(ek&&body?'Ekip ve uçuş programı':ek?'Ekip':'Uçuş programı');
@@ -309,7 +309,7 @@ function detailHtml(r,raw){
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i,top){
-  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,fTrt)} İstanbul</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${rng(r,fLocal)} Lokal</div>${planShown(r)?'':`<div class="mu mono">Uçak başında ${(t=>'<b class="utc">'+fUtc(t).slice(6)+'</b> <span class="loc">('+fLocal(t).slice(6)+' Lokal)</span>')(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`}`; // İstanbul yol planı varsa 'Meydanda olunacak' orada
+  const times=r.tip==='Vardiya'?`<div class="tm">${rng(r,fTrt)} İstanbul</div>`:`<div class="tm utc">${rng(r,fUtc)}</div><div class="mono loc">${locLine(r)}</div>${planShown(r)?'':`<div class="mu mono">Uçak başında ${(t=>{const rt=routeOf(r),a=rt&&aptHm(Date.parse(t),rt[0]);return '<b class="utc">'+fUtc(t).slice(6)+'</b> <span class="loc">('+(a?a.t+' '+rt[0]:fLocal(t).slice(6)+' Lokal')+')</span>'})(new Date(Date.parse(r.bas)-S.flightBefore*MIN).toISOString())}</div>`}`; // İstanbul yol planı varsa 'Meydanda olunacak' orada
   return `<article class="card duty ${cls(r.tip)}${top?' top'+(top.soon?' soon':''):''}">${top?'<div class="hd">'+top.h+'</div>':''}<div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div><div class="nm">${esc(r.not)}</div>${times}</div><details class="mn"><summary aria-label="Düzenle ya da sil">⋯</summary><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></details></div>${planHtml(r)}${detailHtml(r)}</article>`}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
    Gün sayısı resmi harcırah tablosundan (yatiGun). Tur (bacaklarıyla birlikte) başladığı aya yazılır.
@@ -319,6 +319,14 @@ function rosterItem(r,i,top){
 const yatiGun=h=>h<18?0:h<30?1:h<36?1.5:(x=>2+Math.floor(x/24)+(x%24>=18?.5:0))(h-36);
 const fmN=n=>Math.round(n*100)%100?n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}):String(Math.round(n)),fmD=n=>String(n).replace('.',',');
 const routeOf=r=>{const m=/(?:^|[^A-Za-z])([A-Z]{3})\s*(?:→|->|>|-)\s*([A-Z]{3})(?![A-Za-z])/.exec(r.not||'');return m?[m[1],m[2]]:null};
+/* Meydan saat dilimleri: uçuşta kalkış kalkış meydanının, iniş iniş meydanının yerel saatiyle gösterilir (roster'daki L gibi). Listede olmayan meydanda telefonun saati kullanılır. */
+const APTZ={};[['Europe/Istanbul','IST SAW ISL ESB ADB AYT'],['Asia/Tashkent','NMI TAS'],['Asia/Samarkand','SKD'],['Asia/Ho_Chi_Minh','HAN SGN'],['Asia/Kolkata','DEL BLR MAA BOM'],['Asia/Baghdad','BGW EBL'],['Africa/Lagos','LOS'],['Africa/Casablanca','CMN'],['Africa/Algiers','ALG'],['Africa/Tunis','TUN'],['Africa/Tripoli','MJI'],['Asia/Baku','GYD'],['Asia/Yerevan','EVN'],['Asia/Dubai','DWC DXB'],['Asia/Riyadh','JED RUH'],['Europe/Zurich','BSL ZRH GVA'],['Europe/Rome','MXP FCO BGY BLQ VCE NAP TRN'],['Europe/Berlin','FRA CGN LEJ MUC HHN BER HAM DUS NUE STR'],['Europe/Paris','CDG ORY NCE LYS TLS MRS BOD'],['Europe/Brussels','BRU LGG OST'],['Europe/Amsterdam','AMS'],['Europe/London','LHR STN MAN BHX EMA EDI'],['Europe/Madrid','MAD BCN SVQ VLC ZAZ VIT'],['Europe/Lisbon','LIS OPO'],['Europe/Vienna','VIE'],['Europe/Budapest','BUD'],['Europe/Prague','PRG'],['Europe/Warsaw','WAW KRK KTW'],['Europe/Vilnius','VNO'],['Europe/Riga','RIX'],['Europe/Tallinn','TLL'],['Europe/Helsinki','HEL'],['Europe/Copenhagen','CPH BLL'],['Europe/Stockholm','ARN'],['Europe/Oslo','OSL'],['Europe/Athens','ATH'],['Europe/Belgrade','BEG'],['Europe/Zagreb','ZAG'],['Europe/Ljubljana','LJU'],['Europe/Skopje','SKP'],['Europe/Tirane','TIA'],['Europe/Sofia','SOF'],['Europe/Bucharest','OTP'],['Europe/Bratislava','BTS'],['Europe/Malta','MLA'],['Europe/Luxembourg','LUX'],['Europe/Dublin','DUB']].forEach(([z,s])=>s.split(' ').forEach(a=>APTZ[a]=z));
+const aptHm=(ms,a)=>{const z=APTZ[a];if(!z)return null;try{const p=new Intl.DateTimeFormat('tr-TR',{timeZone:z,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ms)),g=t=>(p.find(x=>x.type===t)||{}).value;return {d:g('day')+'.'+g('month'),t:g('hour')+':'+g('minute')}}catch(e){return null}};
+// "12.12 01:10 IST → 10:05 NMI"
+function locLine(r){const rt=routeOf(r),a=rt&&aptHm(Date.parse(r.bas),rt[0]),b=rt&&aptHm(Date.parse(r.bit),rt[1]);
+  return a&&b?`${a.d} ${a.t} ${rt[0]} → ${b.d===a.d?'':b.d+' '}${b.t} ${rt[1]}`:rng(r,fLocal)+' Lokal'}
+// iki an, ilki kalkış meydanında ikincisi iniş meydanında: "01:10 IST – 10:05 NMI"
+function locPair(r,s,e){const rt=routeOf(r),a=rt&&aptHm(s,rt[0]),b=rt&&aptHm(e,rt[1]);return a&&b?`${a.t} ${rt[0]} – ${b.t} ${rt[1]}`:`${tLoc(s)}–${tLoc(e)} Lokal`}
 function pay(){
   const fl=roster.filter(r=>r.tip==='Uçuş'||r.tip==='PASS').sort((a,b)=>a.bas.localeCompare(b.bas)),tours=[],mo=new Map();let cur=null;
   fl.forEach(r=>{const rt=routeOf(r);
