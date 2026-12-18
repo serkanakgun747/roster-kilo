@@ -114,6 +114,11 @@ textarea.out{font:12px var(--f-mono);height:130px}
 .mv{display:flex;gap:10px;align-items:flex-start;padding:4px 0;border-top:1px solid var(--line)}.mt{display:flex;flex-direction:column;min-width:62px}.mi{flex:1;min-width:0}
 .lg{display:flex;flex-direction:column;gap:2px;padding:6px 0;font-size:15px;border-top:1px solid var(--line)}.lg.cur .mi b{color:var(--cyan)}.lg .tt{white-space:normal}.gl{display:block;margin:2px 0}
 @media (orientation:landscape) and (max-height:520px){header .wrap{padding-block:5px}h1{font-size:18px}nav button{padding:8px 4px 7px;font-size:14px}body{padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}}
+.stp{display:flex;flex-direction:column;gap:3px;margin-top:8px}.stp>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:5px 8px;border-left:3px solid var(--line);border-radius:0;font-size:16px;color:var(--fg)}
+.stp .ok{border-left-color:var(--green)}.stp .ok .ic{color:var(--green)}.stp .now{border-left-color:var(--amber);background:var(--amber-bg);font-weight:600}.stp .ic{width:18px;text-align:center}
+.ls{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.lsg{border:1px solid var(--line);border-radius:8px;padding:3px 7px;display:flex;flex-direction:column;min-width:0}.lsg .ap{font:700 15px var(--f-body);color:var(--fg)}.lsg.past{border-style:dashed}.lsg.past .ap{color:var(--green)}.lsg.cur{border-color:var(--cyan);background:var(--cyan-bg)}.ls .ar{color:var(--mute);font-size:18px}
+.pill.w{background:var(--amber);color:var(--panel);cursor:pointer}.fk{display:inline-block;margin-left:6px;vertical-align:middle}.fk[open]{display:block;margin:6px 0 0}.fk>summary{list-style:none;cursor:pointer}.fk>summary::-webkit-details-marker{display:none}.fk .warn{margin-top:6px;font-size:15px;color:var(--fg)}
+.dn2{color:var(--green);font-size:15px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="wrap"><h1>Roster &amp; Kilo</h1><span id="sync" class="sync">Çevrimdışı sürüm</span></div></header>
@@ -136,7 +141,7 @@ function normR(x){
   if(!x||typeof x!=='object')return null;
   const b=Date.parse(x.bas),e=Date.parse(x.bit);if(!isFinite(b)||!isFinite(e))return null;
   const o={tip:['Vardiya','Uçuş','PASS'].includes(x.tip)?x.tip:'Vardiya',bas:new Date(b).toISOString(),bit:new Date(e).toISOString(),not:String(x.not??'').slice(0,200)};
-  if(x.noPlan)o.noPlan=true;if(x.ekip)o.ekip=String(x.ekip).slice(0,300);return o}
+  if(x.noPlan)o.noPlan=true;if(x.ekip)o.ekip=String(x.ekip).slice(0,300);if(x.fark)o.fark=String(x.fark).slice(0,400);return o}
 function normK(x){
   if(!x||typeof x!=='object'||!/^\d{4}-\d\d-\d\d$/.test(x.d)||!isFinite(Date.parse(x.d)))return null;
   const kg=+x.kg;if(!(kg>30&&kg<300))return null;
@@ -237,7 +242,7 @@ const atHome=()=>{const z=tzId();return z?['Europe/Istanbul','Asia/Istanbul','Tu
 const tzName=()=>{const n=tzId(),o=offMin(),h=Math.floor(Math.abs(o)/60),m=Math.abs(o)%60;return (n?n+', ':'')+'UTC'+(o<0?'-':'+')+h+(m?':'+String(m).padStart(2,'0'):'')};
 const mapsUrl=()=>'https://www.google.com/maps/dir/?api=1'+(S.homeName?'&origin='+encodeURIComponent(S.homeName):'')+'&destination='+encodeURIComponent(S.destName)+'&travelmode=driving';
 const planShown=r=>!r.noPlan&&(atHome()||dayOf(new Date(r.bas).getTime())>dayOf(Date.now()));
-function planHtml(r){
+function planHtml(r,fold){
   if(!planShown(r)||Date.parse(r.bit)<Date.now())return ''; // yurt dışı kalkış, yurt dışındayken bugünkü İstanbul planı ya da biten görev: yol planı yok
   // Tek seçenek gösterilir: Tren ya da Araba (seçim ayarlarda saklanır). Metro yetişmiyorsa araba. Uzak günlerde plan kapalı gelir, dokununca açılır.
   const p=plan(r),ul=S.ulasim==='araba'||!p.m?'araba':'tren';
@@ -245,7 +250,7 @@ function planHtml(r){
   const car=`<div class="row" style="align-items:center"><div>Kalk <b class="t">${p.tag(p.wakeCar)}</b> · evden çık <b class="t">${p.tag(p.car)}</b> <span class="mu">~${S.carMin} dk, trafiğe pay bırak</span></div><a class="mapb" href="${esc(mapsUrl())}" target="_blank" rel="noopener">Harita</a></div>`;
   const body=ul==='tren'?metroLine(p):(p.m||S.ulasim==='araba'?'':'<div class="err">Metro bu saate yetişmiyor (ilk tren 06:07, son tren 23:52). Araba ile git.</div>')+car;
   const inner=`<div class="go"><div class="row" style="align-items:center"><span class="eyebrow">Yol planı <span class="tz l">${atHome()?'Lokal':'İstanbul'}</span></span>${tg}</div><div>${r.tip==='Vardiya'?`Ofiste olunacak <b class="t">${p.tag(p.target)}</b>`:`<div class="ab">Meydanda olunacak ${tPair(p.target,'Europe/Istanbul',atHome()?'Lokal':'İstanbul')}</div>`}</div>${body}</div>`;
-  return Date.parse(r.bas)-Date.now()<DAY?inner:`<details class="dt" data-k="p${r.bas}"${opn('p'+r.bas)}><summary>Yol planı</summary>${inner}</details>`}
+  return Date.parse(r.bas)-Date.now()<DAY&&!fold?inner:`<details class="dt" data-k="p${r.bas}"${opn('p'+r.bas)}><summary>Yol planı</summary>${inner}</details>`}
 
 /* ---------- Beslenme: günde 2 öğün, ekmek/pirinç/karbonhidrat yok ---------- */
 const DIET={kcal:'1.400 (1.300–1.500)',prot:110,pmeal:'45–55',water:'2–3 L',snack:['150 g süzme yoğurt veya lor (≈15 g protein)','2 haşlanmış yumurta (≈12 g protein)','1 su bardağı kefir + 30 g peynir (≈15 g protein)','100 g lor + 5-6 badem (≈14 g protein)']};
@@ -328,8 +333,14 @@ function detailHtml(r,raw){
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i,top){
-  const times=zTab(r)+(r.tip==='Vardiya'||planShown(r)?'':`<div class="ab">Uçak başında ${(()=>{const t=Date.parse(r.bas)-S.flightBefore*MIN,rt=routeOf(r),z=rt&&APTZ[rt[0]];return tPair(t,z||tzId()||'UTC',z?rt[0]:'Lokal')})()}</div>`); // İstanbul yol planı varsa 'Meydanda olunacak' orada
-  return `<article class="card duty ${cls(r.tip)}${top?' top'+(top.soon?' soon':''):''}">${top?'<div class="hd">'+top.h+'</div>':''}<div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span></div>${(n=>n?`<div class="nm">${esc(n)}</div>`:'')(r.tip==='Vardiya'?(x=>/^\(.*\)$/.test(x)?x.slice(1,-1):x)(String(r.not||'').replace(/^\s*\d{1,2}:\d\d\s*[-–]\s*\d{1,2}:\d\d\s*/,'').trim()):r.not)}${times}</div><details class="mn"><summary aria-label="Düzenle ya da sil">⋯</summary><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></details></div>${planHtml(r)}${detailHtml(r)}</article>`}
+  const times=zTab(r)+(r.tip==='Vardiya'||planShown(r)||top?'':`<div class="ab">Uçak başında ${(()=>{const t=Date.parse(r.bas)-S.flightBefore*MIN,rt=routeOf(r),z=rt&&APTZ[rt[0]];return tPair(t,z||tzId()||'UTC',z?rt[0]:'Lokal')})()}</div>`); // İstanbul yol planı varsa 'Meydanda olunacak' orada
+  return `<article class="card duty ${cls(r.tip)}${top?' top'+(top.soon?' soon':''):''}">${top?'<div class="hd">'+top.h+'</div>'+legStrip(r):''}<div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span>${r.fark?`<details class="fk" data-k="f${r.bas}"${opn('f'+r.bas)}><summary><span class="pill w">Belgeler farklı</span></summary><div class="warn">${esc(r.fark)}</div></details>`:''}</div>${(n=>n?`<div class="nm">${esc(n)}</div>`:'')(r.tip==='Vardiya'?(x=>/^\(.*\)$/.test(x)?x.slice(1,-1):x)(String(r.not||'').replace(/^\s*\d{1,2}:\d\d\s*[-–]\s*\d{1,2}:\d\d\s*/,'').trim()):r.not)}${times}</div><details class="mn"><summary aria-label="Düzenle ya da sil">⋯</summary><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></details></div>${planHtml(r,!!top)}${detailHtml(r)}</article>`}
+/* Çok bacaklı turda bacak çizelgesi (üst kartta): geçen bacak ✓ ve kesik çerçeve, şimdiki/sıradaki bacak vurgulu, saatler UTC */
+function legStrip(r){
+  if(r.tip==='Vardiya')return '';const t=tourLegs(r);if(t.length<2)return '';const now=Date.now();
+  return `<div class="ls" aria-label="Bacak çizelgesi"><span class="tz u">UTC</span>${t.map((x,i)=>{const rt=routeOf(x)||['?','?'],ps=Date.parse(x.bit)<now,cu=!ps&&x.bas===r.bas;return `<div class="lsg${ps?' past':cu?' cur':''}"><span class="ap">${ps?'✓ ':''}${esc(rt[0])}→${esc(rt[1])}</span><b class="tt u s">${zt(Date.parse(x.bas))}</b></div>`}).join('')}</div>`}
+/* Son 3 saat içinde biten görev: üst kartta "Bitti" satırı */
+function doneLine(now){const l=visible().filter(x=>Date.parse(x.bit)<now&&now-Date.parse(x.bit)<3*HR).at(-1);return l?`<div class="dn2">✓ Bitti: ${l.tip==='Vardiya'?'Vardiya '+zp(Date.parse(l.bas),'Europe/Istanbul').t+'–'+zp(Date.parse(l.bit),'Europe/Istanbul').t:esc(l.not)} · ${dur(now-Date.parse(l.bit))} önce</div>`:''}
 /* Ücret: operasyonel bacak başı ücret + yalnız yatılı turlarda günlük. Tur üsten kalkan bacakla başlar, üsse inen bacakla biter; bacaklar arasında 8 saatten uzun yer süresi varsa yatılıdır.
    Gün sayısı resmi harcırah tablosundan (yatiGun). Tur (bacaklarıyla birlikte) başladığı aya yazılır.
    Yatışların hepsi Avrupa meydanındaysa (S.euApt) günlük € harcırah (S.rateDayEu), değilse $ (S.rateDay). */
@@ -380,10 +391,16 @@ const fold=(k,t,body,d)=>`<details class="fold" data-k="${k}"${opn(k,d)}><summar
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.k)OPEN[d.dataset.k]=d.open},true);
 /* Üst kartın sayaç başlığı: süren görevde bitişe, sıradakinde evden çıkışa (yoksa başlangıca) kalan süre */
 function heroHead(r,now,cur){
-  if(cur)return {soon:false,h:`<span class="eyebrow">Şu an görevdesin</span><div class="cd">${dur(Date.parse(r.bit)-now)}</div><div class="mu">görevin bitmesine kalan süre</div>`};
-  const s=Date.parse(r.bas),p=planShown(r)?plan(r):null,tr=p&&p.leave!==null&&S.ulasim!=='araba',leave=p?(tr?p.leave:p.car):null,ref=leave&&leave>now?leave:s;
-  const what=ref===s?'görevin başlamasına':`evden çıkışa kalan süre<div class="lv">Evden çık ${r.tip==='Vardiya'?`<span class="tz l">İstanbul</span> <b class="tt l">${hhmm(leave)}</b>`:tPair(leave,'Europe/Istanbul',atHome()?'Lokal':'İstanbul')} <span class="mu">· ${tr?'tren':'araba'}</span></div>`;
-  return {soon:ref-now<2*HR,h:`<span class="eyebrow">Sıradaki görev${atHome()?'':' · Lokal saat '+esc(tzName())}</span><div class="cd">${dur(ref-now)}</div><div class="mu">${what}</div>`};
+  /* Üst kartın sayacı, adım adım: Evden çık → Ofiste ol / Uçak başında ol → görev başlar → görev sürüyor; biten görev "Bitti" satırında. Sayfa dakikada bir yenilenir. */
+  const s=Date.parse(r.bas),e=Date.parse(r.bit),v=r.tip==='Vardiya',I='Europe/Istanbul',lb=atHome()?'Lokal':'İstanbul',rt=routeOf(r),az=rt&&APTZ[rt[0]];
+  const tw=(ms,home)=>v?`<span class="tz l">İstanbul</span> <b class="tt l">${zp(ms,I).t}</b>`:home?tPair(ms,I,lb):tPair(ms,az||tzId()||'UTC',az?rt[0]:'Lokal');
+  const done=doneLine(now);
+  if(cur)return {soon:false,h:`${done}<span class="eyebrow">Şu an görevdesin</span><div class="cd">${dur(e-now)}</div><div class="mu">kalan süre · ${v?'vardiya bitiyor':'iniş'}</div>`};
+  const p=planShown(r)?plan(r):null,tr=p&&p.leave!==null&&S.ulasim!=='araba',leave=p?(tr?p.leave:p.car):null,tgt=s-(v?S.shiftBefore:S.flightBefore)*MIN;
+  const st=[];if(leave!=null)st.push(['Evden çık',leave,true,tr?'tren':'araba']);st.push([v?'Ofiste ol':'Uçak başında ol',tgt,!!p]);
+  const nx=st.find(x=>x[1]>now),ref=nx?nx[1]:s,lab=nx?nx[0]:(v?'vardiya başlıyor':'kalkış');
+  const rows=st.map(x=>{const ok=x[1]<=now,cu=x===nx;return `<div class="${ok?'ok':cu?'now':''}"><span class="ic" aria-hidden="true">${ok?'✓':cu?'▶':'○'}</span>${x[0]} ${tw(x[1],x[2])}${x[3]?` <span class="mu">· ${x[3]}</span>`:''}</div>`}).join('');
+  return {soon:ref-now<2*HR,h:`${done}<span class="eyebrow">Sıradaki görev${atHome()?'':' · Lokal saat '+esc(tzName())}</span><div class="cd">${dur(ref-now)}</div><div class="mu">kalan süre · ${lab}</div><div class="stp">${rows}</div>`};
 }
 function weekHtml(){
   const pn=dayPanel(),DN=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],t0=Date.now(),today=dayOf(t0);
@@ -414,7 +431,7 @@ function viewBugun(){
   heroI=top?top.i:null;
   const all=roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya'||dayOf(Date.parse(r.bas))>today).sort((a,b)=>a.bas.localeCompare(b.bas));
   const up=all.filter(r=>Date.parse(r.bit)>=now&&r.i!==heroI),past=all.filter(r=>Date.parse(r.bit)<now).reverse();
-  return `${top?rosterItem(top,top.i,heroHead(top,now,!!cur)):'<div class="card empty">Kayıtlı görev yok. Veri sekmesinden programını ekle.</div>'}
+  return `${top?rosterItem(top,top.i,heroHead(top,now,!!cur)):'<div class="card empty">'+doneLine(now)+'Kayıtlı görev yok. Veri sekmesinden programını ekle.</div>'}
   ${weekHtml()}
   ${up.length?fold('up','Sonraki görevler ('+up.length+')',up.map(r=>rosterItem(r,r.i)).join('')):''}
   ${past.length?fold('past','Geçmiş görevler ('+past.length+')',past.map(r=>rosterItem(r,r.i)).join('')):''}
