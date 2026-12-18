@@ -14,7 +14,7 @@
 /* Layout: sabit başlık (ad + eşitleme durumu) → tek sütun kartlar → altta 4 sekme. Arıza Bulucu ile aynı aile: ECAM renk mantığı (cyan bilgi, amber dikkat, yeşil tamam, kırmızı uyarı), saatler mono. */
 :root{
   --bg:#eef1f4; --panel:#ffffff; --sunk:#e3e8ee; --line:#cfd7e0; --fg:#18222e; --mute:#5b6878;
-  --cyan:#076585; --cyan-bg:#e1f2f8; --red:#c62828; --red-bg:#fde8e8; --amber:#8f5600; --amber-bg:#fff2d6; --green:#2e7d32; --green-bg:#e3f4e4;
+  --cyan:#076585; --cyan-bg:#e1f2f8; --red:#c62828; --red-bg:#fde8e8; --amber:#8f5600; --amber-bg:#fff2d6; --green:#256628; --green-bg:#e3f4e4;
   --f-disp:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -119,6 +119,10 @@ textarea.out{font:12px var(--f-mono);height:130px}
 .ls{display:flex;flex-wrap:wrap;align-items:center;gap:5px}.lsg{border:1px solid var(--line);border-radius:8px;padding:3px 7px;display:flex;flex-direction:column;min-width:0}.lsg .ap{font:700 15px var(--f-body);color:var(--fg)}.lsg.past{border-style:dashed}.lsg.past .ap{color:var(--green)}.lsg.cur{border-color:var(--cyan);background:var(--cyan-bg)}.ls .ar{color:var(--mute);font-size:18px}
 .pill.w{background:var(--amber);color:var(--panel);cursor:pointer}.fk{display:inline-block;margin-left:6px;vertical-align:middle}.fk[open]{display:block;margin:6px 0 0}.fk>summary{list-style:none;cursor:pointer}.fk>summary::-webkit-details-marker{display:none}.fk .warn{margin-top:6px;font-size:15px;color:var(--fg)}
 .dn2{color:var(--green);font-size:15px;font-weight:600}
+.ml{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;font:inherit;font-size:15px;color:inherit;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;margin-bottom:6px}.ml.sel{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}.ml .mn2{font-weight:600}.ml .mu{font-size:15px}.ml .tt{text-align:right;color:var(--fg)}
+.okc{color:var(--green);font-weight:600}.wc{color:var(--amber);font-weight:600}
+.tr{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}.tr .tt{white-space:normal;color:var(--fg)}.bl{padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.od label.c{font-size:16px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="wrap"><h1>Roster &amp; Kilo</h1><span id="sync" class="sync">Çevrimdışı sürüm</span></div></header>
@@ -152,6 +156,11 @@ const okBoy=b=>+b>1&&+b<2.5?+b:1.77,okSet=s=>({...DEF,...(s&&typeof s==='object'
 const hadData=LS.get(K.r)!==null||LS.get(K.k)!==null;
 let roster=cleanR(load(K.r,[])),kilo=cleanK(load(K.k,[])),boy=okBoy(load(K.h,1.77)),S=okSet(load(K.s,{}));
 let moves=cleanM(load('rk_moves',[]));
+/* Ödeme işaretleri (ay → {ok,usd,eur,ts}) ve belge geçmişi (Claude doldurur). İnternetsiz sürümde işaretler cihazda kalır; yeni veri gelince her ay için en yeni işaret tutulur. */
+const okOd=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).forEach(k=>{const v=o[k];if(!/^\d{4}-\d\d$/.test(k)||!v||typeof v!=='object')return;const x={ok:!!v.ok,ts:+v.ts||0};['usd','eur'].forEach(c=>{if(v[c]!=null&&v[c]!==''&&isFinite(+v[c]))x[c]=+v[c]});r[k]=x});return r};
+const mergeOd=(a,b)=>{const r={...a};Object.keys(b).forEach(k=>{if(!r[k]||(b[k].ts||0)>(r[k].ts||0))r[k]=b[k]});return r};
+const cleanB=a=>(Array.isArray(a)?a:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.t)).slice(-300).map(x=>({t:x.t,ad:String(x.ad||'').slice(0,160),d:String(x.d||'').slice(0,400)}));
+let odeme=okOd(load('rk_odeme',{})),belgeler=cleanB(load('rk_belge',[]));
 let localTs=+load('rk_ts',0)||0;
 if(!localTs&&hadData){localTs=Date.now();store('rk_ts',localTs)} // eski sürümden gelen cihaz: buradaki veri geçerli sayılır
 
@@ -165,10 +174,10 @@ function schedulePush(){if(!DB)return;clearTimeout(pushT);pushT=setTimeout(push,
 async function push(){
   if(!DB||!localTs)return;if(pushing){schedulePush();return}
   pushing=true;setSync('saving');const ts=localTs;
-  try{await DB.doc('rk/state').set(JSON.parse(JSON.stringify({roster,kilo,boy,set:S,moves,ts})));setSync('ok')}catch(e){setSync('err')}
+  try{await DB.doc('rk/state').set(JSON.parse(JSON.stringify({roster,kilo,boy,set:S,moves,odeme,belgeler,ts})));setSync('ok')}catch(e){setSync('err')}
   pushing=false;if(localTs>ts)schedulePush()}
 function adopt(d){ // sunucudaki sürüm daha yeni (başka cihaz ya da Claude yazdı)
-  roster=cleanR(d.roster);kilo=cleanK(d.kilo);boy=okBoy(d.boy);S=okSet(d.set);moves=cleanM(d.moves);store('rk_moves',moves);localTs=+d.ts;
+  roster=cleanR(d.roster);kilo=cleanK(d.kilo);boy=okBoy(d.boy);S=okSet(d.set);moves=cleanM(d.moves);store('rk_moves',moves);odeme=mergeOd(okOd(d.odeme),odeme);belgeler=cleanB(d.belgeler);store('rk_odeme',odeme);store('rk_belge',belgeler);localTs=+d.ts;
   store(K.r,roster);store(K.k,kilo);store(K.h,boy);store(K.s,S);store('rk_ts',localTs);
   if(tab!=='veri'){editR=null;render()}}
 async function initCaps(){
@@ -366,7 +375,7 @@ function zTab(r){
   const sub=(x,ap)=>{const t=[ap,x.key!==la.key?dK(x):''].filter(Boolean).join(' · ');return t?`<i class="td">${t}</i>`:''};
   return `<div class="zd td">${dU(la)}</div><div class="zt"><span></span><span class="zh">Kalkış</span><span class="zh">İniş</span><span class="tz u">UTC</span><div class="zc u"><b class="tt">${ua.t}</b>${sub(ua,'')}</div><div class="zc u"><b class="tt">${ub.t}</b>${sub(ub,'')}</div><span class="tz l">Lokal</span><div class="zc l"><b class="tt">${la.t}</b>${sub(la,ka?rt[0]:'cihaz saati')}</div><div class="zc l"><b class="tt">${lb.t}</b>${sub(lb,kb?rt[1]:'cihaz saati')}</div></div>`}
 function locPair(r,s,e){const rt=routeOf(r),a=rt&&aptHm(s,rt[0]),b=rt&&aptHm(e,rt[1]);return a&&b?`${a.t} ${rt[0]} – ${b.t} ${rt[1]}`:`${tLoc(s)}–${tLoc(e)} Lokal`}
-function pay(){
+function pay(M=monthSel){
   const fl=roster.filter(r=>r.tip==='Uçuş'||r.tip==='PASS').sort((a,b)=>a.bas.localeCompare(b.bas)),tours=[],mo=new Map();let cur=null;
   fl.forEach(r=>{const rt=routeOf(r);
     if(cur&&rt&&rt[0]===S.base){tours.push(cur);cur=null} // dönüş ayağı eksik: yeni tur başlar
@@ -374,14 +383,14 @@ function pay(){
     if(cur&&rt&&rt[1]===S.base){tours.push(cur);cur=null}});
   if(cur)tours.push(cur); // dönüşü henüz girilmemiş tur: son ayağa kadar sayılır
   const EU=new Set(String(S.euApt||'').toUpperCase().match(/[A-Z]{3}/g)||[]);let days=0,daysEu=0;const list=[];
-  tours.forEach(t=>{const m=t[0].bas.slice(0,7);t.forEach(r=>mo.set(r,m));if(m!==monthSel)return;
+  tours.forEach(t=>{const m=t[0].bas.slice(0,7);t.forEach(r=>mo.set(r,m));if(m!==M)return;
     const span=Date.parse(t.at(-1).bit)-Date.parse(t[0].bas),rt=t.map(routeOf),gaps=t.slice(1).map((r,i)=>Date.parse(r.bas)-Date.parse(t[i].bit)),
       lay=t.flatMap((r,i)=>i&&gaps[i-1]>8*HR?[rt[i-1]?rt[i-1][1]:'?']:[]),yat=lay.length>0,d=yat?yatiGun(span/HR):0,
       eu=d>0&&lay.every(a=>EU.has(a));
     if(eu)daysEu+=d;else days+=d;
     list.push({bas:t[0].bas,path:[rt[0][0],...rt.map(x=>x?x[1]:'?')].join('→'),span,d,eu,lay,yat,legs:t.filter(r=>r.tip==='Uçuş').length,open:!(rt.at(-1)&&rt.at(-1)[1]===S.base)})});
-  const inM=r=>r.bas.slice(0,7)===monthSel,hrs=a=>a.reduce((s,r)=>s+(Date.parse(r.bit)-Date.parse(r.bas)),0)/HR;
-  const legsA=fl.filter(r=>r.tip==='Uçuş'&&(mo.get(r)||r.bas.slice(0,7))===monthSel),sh=roster.filter(r=>r.tip==='Vardiya'&&inM(r));
+  const inM=r=>r.bas.slice(0,7)===M,hrs=a=>a.reduce((s,r)=>s+(Date.parse(r.bit)-Date.parse(r.bas)),0)/HR;
+  const legsA=fl.filter(r=>r.tip==='Uçuş'&&(mo.get(r)||r.bas.slice(0,7))===M),sh=roster.filter(r=>r.tip==='Vardiya'&&inM(r));
   return{days,daysEu,eur:daysEu*S.rateDayEu,legs:legsA.length,total:days*S.rateDay+legsA.length*S.rateLeg,block:hrs(legsA),shifts:sh.length,shiftH:hrs(sh),list};
 }
 const visible=()=>roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya').sort((a,b)=>a.bas.localeCompare(b.bas));
@@ -437,10 +446,22 @@ function viewBugun(){
   ${past.length?fold('past','Geçmiş görevler ('+past.length+')',past.map(r=>rosterItem(r,r.i)).join('')):''}
   ${fold('ay','Ay özeti',ayOzeti())}`}
 function ayOzeti(){
-  const p=pay();
-  return `<div class="row" style="align-items:center"><span class="mu">Ay</span><input type="month" id="ms" value="${monthSel}" style="width:auto" aria-label="Ay"></div>
+  /* Seyir defteri: seçili ayın tahmini ücreti ve ödeme işareti, tur dökümü, son 12 ay ve yıl toplamı, belge geçmişi */
+  const p=pay(),M=monthSel,o=odeme[M]||{ok:false},ay=m=>AYU[+m.slice(5,7)-1]+' '+m.slice(0,4);
+  const fr=(a,b,c)=>a==null?'':`<span class="${Math.abs(a-b)<0.005?'okc':'wc'}">${c}${fmN(a)} yattı · fark ${a-b>=0?'+':'−'}${c}${fmN(Math.abs(a-b))}</span>`;
+  const odH=`<div class="go od"><span class="eyebrow">${ay(M)} ödemesi</span><label class="c"><input type="checkbox" id="odok"${o.ok?' checked':''}> Yattı</label><div class="grid"><div><label class="l" for="odu">Yatan $ (isteğe bağlı)</label><input id="odu" type="text" inputmode="decimal" value="${o.usd??''}" placeholder="${fmN(p.total)}"></div><div><label class="l" for="ode">Yatan € (isteğe bağlı)</label><input id="ode" type="text" inputmode="decimal" value="${o.eur??''}" placeholder="${fmN(p.eur)}"></div></div>${o.ok?`<div>${[fr(o.usd,p.total,'$'),fr(o.eur,p.eur,'€')].filter(Boolean).join(' · ')||'<span class="okc">✓ Yattı</span> <span class="mu">· tutar girilmedi</span>'}</div>`:''}</div>`;
+  const n0=new Date(),mons=[...Array(12).keys()].map(k=>new Date(Date.UTC(n0.getUTCFullYear(),n0.getUTCMonth()-k,1)).toISOString().slice(0,7)),P={};mons.forEach(m=>P[m]=pay(m));
+  const yr=M.slice(0,4),Y=[...Array(12).keys()].map(k=>{const m=yr+'-'+p2(k+1);return [m,P[m]||pay(m)]}),sum=f=>Y.reduce((s,[m,x])=>s+f(x,m),0),q=m=>odeme[m]&&odeme[m].ok?odeme[m]:null;
+  const yT={usd:sum(x=>x.total),eur:sum(x=>x.eur),legs:sum(x=>x.legs),h:sum(x=>x.block),sh:sum(x=>x.shifts),pu:sum((x,m)=>q(m)&&q(m).usd!=null?q(m).usd:0),pe:sum((x,m)=>q(m)&&q(m).eur!=null?q(m).eur:0)};
+  const row=m=>{const x=P[m];if(!x.legs&&!x.shifts&&!x.total&&!x.eur&&!q(m))return '';return `<button class="ml${m===M?' sel':''}" data-mo="${m}"><span class="mn2">${ay(m)}</span><b class="tt s">$${fmN(x.total)}${x.eur?' + €'+fmN(x.eur):''}</b><span class="mu">${x.legs} bacak · ${fmD(x.block.toFixed(1))} sa · ${x.shifts} vardiya</span><span class="${q(m)?'okc':'mu'}">${q(m)?'✓ yattı':'bekliyor'}</span></button>`};
+  const list=mons.map(row).join('')||'<div class="mu">Kayıt yok.</div>';
+  const belH=belgeler.length?[...belgeler].reverse().map(b=>`<div class="bl"><b class="td">${dK(zp(Date.parse(b.t+'T12:00:00Z'),'UTC'))}</b> ${esc(b.ad)}${b.d?`<div class="mu" style="font-size:15px">${esc(b.d)}</div>`:''}</div>`).join(''):'<div class="mu">Henüz belge kaydı yok.</div>';
+  return `<div class="row" style="align-items:center"><span class="mu">Ay</span><input type="month" id="ms" value="${M}" style="width:auto" aria-label="Ay"></div>
   <div class="tiles"><div class="tile"><div class="n">$${fmN(p.total)}</div>${p.eur?`<div class="n">€${fmN(p.eur)}</div>`:''}<div class="mu">tahmini ücret${p.eur?' · € Avrupa harcırahı':''}</div></div><div class="tile"><div class="n">${p.block.toFixed(1)} sa</div><div class="mu">${p.legs} uçuş bacağı</div></div><div class="tile"><div class="n">${p.shifts}</div><div class="mu">vardiya · ${p.shiftH.toFixed(0)} sa</div></div></div>
-  ${p.list.length?`<span class="eyebrow">Tur dökümü</span><div style="display:flex;flex-direction:column;gap:6px">${p.list.map(t=>`<div class="row mu" style="align-items:baseline;flex-wrap:wrap"><span><b class="mono" style="color:var(--fg)">${fUtc(t.bas).slice(0,5)}</b> ${esc(t.path)}${t.open?' (dönüş girilmedi)':''}<br>${dur(t.span)} · ${t.yat?'yatı '+esc(t.lay.join(', ')):'günübirlik'}${t.eu?' (Avrupa)':''}</span><span class="mono" style="white-space:nowrap;color:var(--fg)">${t.eu?`${fmD(t.d)} gün €${fmN(t.d*S.rateDayEu)} + ${t.legs} bacak $${fmN(t.legs*S.rateLeg)}`:`${t.d?fmD(t.d)+' gün + ':''}${t.legs} bacak = $${fmN(t.d*S.rateDay+t.legs*S.rateLeg)}`}</span></div>`).join('')}</div>`:''}
+  ${odH}
+  ${p.list.length?`<span class="eyebrow">Tur dökümü</span><div>${p.list.map(t=>`<div class="tr"><div><b class="td">${dK(zp(Date.parse(t.bas),'UTC'))}</b> ${esc(t.path)}${t.open?' <span class="mu">(dönüş girilmedi)</span>':''}</div><div class="mu" style="font-size:15px">${dur(t.span)} · ${t.yat?'yatı '+esc(t.lay.join(', ')):'günübirlik'}${t.eu?' (Avrupa)':''}</div><b class="tt s">${t.eu?`${fmD(t.d)} gün €${fmN(t.d*S.rateDayEu)} + ${t.legs} bacak $${fmN(t.legs*S.rateLeg)}`:`${t.d?fmD(t.d)+' gün + ':''}${t.legs} bacak = $${fmN(t.d*S.rateDay+t.legs*S.rateLeg)}`}</b></div>`).join('')}</div>`:''}
+  <details class="dt" data-k="y12"${opn('y12')}><summary>Son 12 ay ve ${yr} toplamı</summary><div>${list}</div><div class="go"><span class="eyebrow">${yr} toplamı</span><div><b class="tt s" style="color:var(--fg)">$${fmN(yT.usd)}${yT.eur?' + €'+fmN(yT.eur):''}</b> <span class="mu">tahmini</span></div><div class="mu" style="font-size:15px">${yT.legs} bacak · ${fmD(yT.h.toFixed(1))} sa uçuş · ${yT.sh} vardiya</div>${yT.pu||yT.pe?`<div class="okc">Yatan: $${fmN(yT.pu)}${yT.pe?' + €'+fmN(yT.pe):''}</div>`:''}</div></details>
+  <details class="dt" data-k="bel"${opn('bel')}><summary>Belge geçmişi (${belgeler.length})</summary><div>${belH}</div></details>
   <details class="dt" data-k="kural"${opn('kural')}><summary>Hesap kuralı</summary><div class="mu">${fmD(p.days)} gün × $${S.rateDay}${p.daysEu?` + ${fmD(p.daysEu)} gün × €${S.rateDayEu}`:''} + ${p.legs} bacak × $${S.rateLeg}. Harcırah resmi tabloya göre. Yatı (bacaklar arasında 8 saatten uzun yer süresi): ${esc(S.base)} kalkışından ${esc(S.base)} inişine 18–30 sa 1 gün, 30–36 sa 1½ gün, 36 sa ve üstü 2 gün; sonrasında her 24 saatte aynı basamaklar. Günübirlik gidiş-dönüşte harcırah yok, yalnız bacak parası. Avrupa meydanında € (liste Ayarlar'da), diğerlerinde $. PASS bacağı sayılmaz. Tur başladığı aya yazılır.</div></details>`}
 /* ---------- ICS ---------- */
 const icsT=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
@@ -673,7 +694,7 @@ function importJson(text){
   if((hasR&&j.roster.length&&!nr.length)||(hasK&&j.kilo.length&&!nk.length)){$('#ierr').textContent='Yedekteki kayıtlar okunamadı, mevcut veri korundu.';return}
   const skip=(hasR?j.roster.length-nr.length:0)+(hasK?j.kilo.length-nk.length:0);
   if(nr){roster=nr;store(K.r,roster)}if(nk){kilo=nk;store(K.k,kilo)}
-  if(j.boy>1&&j.boy<2.5){boy=+j.boy;store(K.h,boy)}
+  if(j.boy>1&&j.boy<2.5){boy=+j.boy;store(K.h,boy)}if(j.odeme){odeme=okOd(j.odeme);store('rk_odeme',odeme)}if(Array.isArray(j.belgeler)){belgeler=cleanB(j.belgeler);store('rk_belge',belgeler)}
   if(j.set&&typeof j.set==='object'&&!Array.isArray(j.set)){S=okSet(j.set);store(K.s,S)}
   if(Array.isArray(j.moves)){moves=cleanM(j.moves);store('rk_moves',moves)}
   touch();editR=null;tab='bugun';render();toast('Yedek yüklendi.'+(skip?' '+skip+' bozuk kayıt atlandı.':''));
@@ -707,7 +728,7 @@ function bindVeri(){
     const b=parseFloat($('#boy').value);if(b>1&&b<2.5){boy=b;store(K.h,boy)}
     S.trainList=$('#trainList').value;S.euApt=$('#euApt').value.toUpperCase();S.homeName=$('#homeName').value.trim()||DEF.homeName;S.destName=$('#destName').value.trim()||DEF.destName;
     save(K.s,S);toast(b>1&&b<2.5?'Ayarlar kaydedildi.':'Ayarlar kaydedildi; boy metre cinsinden olmalı (örn. 1.77).')};
-  $('#exp').onclick=()=>(store('rk_bk',Date.now()),showText('#expout',JSON.stringify({roster,kilo,boy,set:S,moves},null,1),'roster-kilo-yedek.json','Yedek metni. Kopyalayıp Notlar\'a ya da kendine e-postaya yapıştırarak sakla.'));
+  $('#exp').onclick=()=>(store('rk_bk',Date.now()),showText('#expout',JSON.stringify({roster,kilo,boy,set:S,moves,odeme,belgeler},null,1),'roster-kilo-yedek.json','Yedek metni. Kopyalayıp Notlar\'a ya da kendine e-postaya yapıştırarak sakla.'));
   $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;let tx='';try{tx=await f.text()}catch(_){}importJson(tx)};
   $('#impb').onclick=()=>importJson($('#impt').value);
 }
@@ -720,6 +741,8 @@ function render(){
   if(tab==='kilo')draw();
   if(tab==='veri'&&$('#radd'))bindVeri();
   if($('#ms'))$('#ms').onchange=e=>{monthSel=e.target.value||monthSel;render()};
+  document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{monthSel=b.dataset.mo;render()});
+  if($('#odok')){const v=el=>{const t=String(el.value).trim();return t===''?undefined:parseFloat(t.replace(',','.'))},odS=()=>{odeme[monthSel]={ok:$('#odok').checked,usd:v($('#odu')),eur:v($('#ode')),ts:Date.now()};odeme=okOd(odeme);store('rk_odeme',odeme);touch();render()};$('#odok').onchange=odS;$('#odu').onchange=odS;$('#ode').onchange=odS}
   if($('#ics'))$('#ics').onclick=()=>roster.length?showText('#icsout',makeIcs(),null,'Takvim metni. Sayfa .ics dosyası indiremiyor: metni kopyalayıp "roster.ics" adıyla kaydet ve takvim uygulamasında aç.'):toast('Önce roster ekle.');
 }
 document.addEventListener('click',e=>{
