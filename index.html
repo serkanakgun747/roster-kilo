@@ -123,6 +123,9 @@ textarea.out{font:12px var(--f-mono);height:130px}
 .okc{color:var(--green);font-weight:600}.wc{color:var(--amber);font-weight:600}
 .tr{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}.tr .tt{white-space:normal;color:var(--fg)}.bl{padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .od label.c{font-size:16px;font-weight:600}
+.aw{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ad{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 0;font:600 13px var(--f-disp);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.ad b{font:700 17px/1.2 var(--f-disp);color:var(--fg)}
+.ad.on{background:var(--green-bg);border-color:var(--green);color:var(--green)}.ad.on b{color:var(--green)}.ad.td2{box-shadow:0 0 0 2px var(--cyan)}
+.eg{font-size:16px;color:var(--fg)}.eg b{font-family:var(--f-mono)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="wrap"><h1>Roster &amp; Kilo</h1><span id="sync" class="sync">Çevrimdışı sürüm</span></div></header>
@@ -161,6 +164,9 @@ const okOd=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).forEach(k=>{c
 const mergeOd=(a,b)=>{const r={...a};Object.keys(b).forEach(k=>{if(!r[k]||(b[k].ts||0)>(r[k].ts||0))r[k]=b[k]});return r};
 const cleanB=a=>(Array.isArray(a)?a:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.t)).slice(-300).map(x=>({t:x.t,ad:String(x.ad||'').slice(0,160),d:String(x.d||'').slice(0,400)}));
 let odeme=okOd(load('rk_odeme',{})),belgeler=cleanB(load('rk_belge',[]));
+/* Direnç antrenmanı günleri: tarih → {ok,ts}; birleştirme ödeme işaretleriyle aynı (her gün için en yeni) */
+const okAn=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).forEach(k=>{const v=o[k];if(/^\d{4}-\d\d-\d\d$/.test(k)&&v&&typeof v==='object')r[k]={ok:!!v.ok,ts:+v.ts||0}});return r};
+let antr=okAn(load('rk_antr',{}));
 let localTs=+load('rk_ts',0)||0;
 if(!localTs&&hadData){localTs=Date.now();store('rk_ts',localTs)} // eski sürümden gelen cihaz: buradaki veri geçerli sayılır
 
@@ -174,10 +180,10 @@ function schedulePush(){if(!DB)return;clearTimeout(pushT);pushT=setTimeout(push,
 async function push(){
   if(!DB||!localTs)return;if(pushing){schedulePush();return}
   pushing=true;setSync('saving');const ts=localTs;
-  try{await DB.doc('rk/state').set(JSON.parse(JSON.stringify({roster,kilo,boy,set:S,moves,odeme,belgeler,ts})));setSync('ok')}catch(e){setSync('err')}
+  try{await DB.doc('rk/state').set(JSON.parse(JSON.stringify({roster,kilo,boy,set:S,moves,odeme,belgeler,antr,ts})));setSync('ok')}catch(e){setSync('err')}
   pushing=false;if(localTs>ts)schedulePush()}
 function adopt(d){ // sunucudaki sürüm daha yeni (başka cihaz ya da Claude yazdı)
-  roster=cleanR(d.roster);kilo=cleanK(d.kilo);boy=okBoy(d.boy);S=okSet(d.set);moves=cleanM(d.moves);store('rk_moves',moves);odeme=mergeOd(okOd(d.odeme),odeme);belgeler=cleanB(d.belgeler);store('rk_odeme',odeme);store('rk_belge',belgeler);localTs=+d.ts;
+  roster=cleanR(d.roster);kilo=cleanK(d.kilo);boy=okBoy(d.boy);S=okSet(d.set);moves=cleanM(d.moves);store('rk_moves',moves);odeme=mergeOd(okOd(d.odeme),odeme);belgeler=cleanB(d.belgeler);store('rk_odeme',odeme);store('rk_belge',belgeler);antr=mergeOd(okAn(d.antr),antr);store('rk_antr',antr);localTs=+d.ts;
   store(K.r,roster);store(K.k,kilo);store(K.h,boy);store(K.s,S);store('rk_ts',localTs);
   if(tab!=='veri'){editR=null;render()}}
 async function initCaps(){
@@ -429,7 +435,7 @@ function kiloTile(){
   const sn=[...kilo].sort((a,b)=>a.d.localeCompare(b.d)),son=sn.at(-1);
   if(!son)return `<div class="card"><span class="eyebrow">Kilo</span><div class="mu">Henüz kayıt yok. Veri sekmesinden ekle.</div></div>`;
   const tr=trendAt(sn,sn.length-1),ilk=sn[0].kg,pct=ilk>S.goal?Math.max(0,Math.min(100,(ilk-tr)/(ilk-S.goal)*100)):100;
-  return `<div class="card"><div class="row"><div><span class="eyebrow">Son kilo · ${dstr(son.d)}</span><div class="big">${son.kg} <span style="font-size:18px">kg</span></div></div><div style="text-align:right"><span class="eyebrow">Hedef</span><div class="big" style="font-size:24px;color:var(--mute)">${S.goal} kg</div></div></div>
+  return `<div class="card"><div class="row"><div><span class="eyebrow">Son kilo</span> <span class="td" style="font-size:15px">${dK(zp(Date.parse(son.d+'T12:00:00Z'),'UTC'))}</span><div class="big">${son.kg} <span style="font-size:18px">kg</span></div></div><div style="text-align:right"><span class="eyebrow">Hedef</span><div class="big" style="font-size:24px;color:var(--mute)">${S.goal} kg</div></div></div>
   <div class="bar" role="img" aria-label="Hedefe ilerleme yüzde ${Math.round(pct)}"><i style="width:${pct.toFixed(0)}%"></i></div>
   <div class="mu">BMI ${bmi(son.kg)} · 7 gün ortalaması ${tr.toFixed(1)} kg · yolun %${Math.round(pct)}'i tamam${tr>S.goal?' · kalan '+(tr-S.goal).toFixed(1)+' kg':''}</div></div>`}
 function viewBugun(){
@@ -491,6 +497,28 @@ function trendAt(s,i){ // son 7 günlük ortalama
   if(!s[i])return null;
   const t=new Date(s[i].d).getTime(),w=s.filter(k=>{const x=new Date(k.d).getTime();return x<=t&&x>t-7*DAY});
   return w.length?w.reduce((a,k)=>a+k.kg,0)/w.length:null}
+/* Son 28 günün ölçümlerine en küçük kareler doğrusu: eğim (kg/gün) ve son ölçüm günündeki doğru değeri. En az 3 ölçüm ve 10 gün yayılım ister. */
+function egilim(s){
+  const t1=Date.parse(s.at(-1).d),w=s.filter(k=>Date.parse(k.d)>t1-28*DAY);if(w.length<3)return null;
+  const xs=w.map(k=>(Date.parse(k.d)-t1)/DAY),ys=w.map(k=>k.kg),n=xs.length;if(xs[n-1]-xs[0]<10)return null;
+  const mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n,sxx=xs.reduce((a,x)=>a+(x-mx)**2,0),sl=xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/sxx;
+  return {sl,at:my+sl*(0-mx),t1,n}}
+function egHtml(s){
+  const e=egilim(s);if(!e)return '<div class="eg">Son 4 haftada yeterli ölçüm yok (en az 3 ölçüm, 10 gün).</div>';
+  const wk=(e.sl*7).toFixed(1).replace('.',',').replace('-','−');
+  if(e.at<=S.goal)return `<div class="eg">Son 4 hafta eğilimi hedefte (${e.at.toFixed(1)} kg).</div>`;
+  if(e.sl>=-0.005)return `<div class="eg">Son 4 haftada düşüş yok (haftada <b>${wk} kg</b>); tarih tahmini yapılamaz.</div>`;
+  const z=zp(e.t1+(e.at-S.goal)/(-e.sl)*DAY,'UTC');
+  return `<div class="eg">Son 4 hafta eğilimi: haftada <b>${wk} kg</b> (${e.n} ölçüm). Bu hızla ${S.goal} kg: <b class="td">${z.d} ${AYU[z.mo-1]} ${z.key.slice(0,4)}</b> <span class="mu">(tahmin)</span></div>`}
+/* Haftalık direnç antrenmanı sayacı: Pazartesi–Pazar, hedef haftada 2 gün; "Bugün yaptım" tek dokunuş, tekrar dokununca geri alır */
+const ld=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+function antrCard(){
+  const d0=new Date();d0.setHours(12,0,0,0);const mon=d0.getTime()-((d0.getDay()+6)%7)*DAY,today=ld(Date.now()),has=k=>!!(antr[k]&&antr[k].ok);
+  const days=[...Array(7).keys()].map(k=>ld(mon+k*DAY)),n=days.filter(has).length,G=2,wk=w=>[...Array(7).keys()].filter(k=>has(ld(mon-w*7*DAY+k*DAY))).length;
+  return `<div class="card"><div class="row" style="align-items:center"><span class="eyebrow">Direnç antrenmanı · bu hafta</span><b class="${n>=G?'okc':'wc'}" style="font-size:20px">${n} / ${G}</b></div>
+  <div class="aw">${days.map((k,i)=>`<span class="ad${has(k)?' on':''}${k===today?' td2':''}">${GUNK[(i+1)%7]}<b>${+k.slice(8)}</b></span>`).join('')}</div>
+  <button class="btn${has(today)?' s':''}" id="antr">${has(today)?'Bugünü geri al':'Bugün yaptım'}</button>
+  <div class="mu" style="font-size:15px">Önceki 3 hafta: ${[1,2,3].map(wk).join(' · ')} gün (hedef haftada en az ${G})</div></div>`}
 function viewKilo(){
   const s=[...kilo].sort((a,b)=>a.d.localeCompare(b.d));
   if(!s.length)return '<div class="card empty">Henüz kilo kaydı yok. Veri sekmesinden ekle.</div>';
@@ -501,11 +529,11 @@ function viewKilo(){
   const goal=kalan<=0?`<div class="mu">Trend ${tn.toFixed(1)} kg · <b style="color:var(--green)">hedefe ulaşıldı.</b> Şimdi korumaya geç.</div>`
    :`<div class="mu">Sürdürülebilir hızla (haftada 0,5–0,7 kg) yaklaşık ${w1}–${w2} hafta (${bit(w1)} – ${bit(w2)}).${hiz}<br>Tahmindir, kayıp zamanla yavaşlar.</div>`;
   const col=v=>v<=0?'var(--green)':'var(--red)';
-  return `${kiloTile()}<div class="card"><span class="eyebrow">Hedefe kalan süre</span>${goal}</div>
+  return `${kiloTile()}<div class="card"><span class="eyebrow">Hedefe kalan süre</span>${egHtml(s)}${goal}</div>${antrCard()}
   <div class="card"><canvas id="cv" role="img" aria-label="Kilo grafiği"></canvas>
   <div class="leg"><span><i style="background:var(--cyan)"></i>ölçüm</span><span><i style="background:var(--green)"></i>7 gün trend</span><span><i style="background:var(--amber)"></i>hedef</span></div>
   <div class="mu">İlk kayıttan bu yana <b style="color:${col(+fark)}">${fark??'-'} kg</b>${hf!==null?` · son 7 gün trend farkı <b style="color:${col(hfN)}">${hf} kg</b>`:''}</div></div>
-  ${fold('kg','Geçmiş ölçümler ('+s.length+')','<div class="mu">Düzeltmek için aynı tarihe yeniden kayıt gir; eskisinin yerine geçer.</div>'+[...s].reverse().map(k=>`<div class="card"><div class="row" style="align-items:center"><div><b>${dstr(k.d)}</b> · <span class="mono">${k.kg} kg</span> <span class="tag">BMI ${bmi(k.kg)}</span><div class="mu">${[k.fat!=null&&'Yağ %'+k.fat,k.mus!=null&&'Kas '+k.mus+' kg',k.km!=null&&k.km+' km'].filter(Boolean).join(' · ')}</div></div><button class="x" data-del-k="${kilo.indexOf(k)}">Sil</button></div></div>`).join(''))}${dietCard()}`}
+  ${fold('kg','Geçmiş ölçümler ('+s.length+')','<div class="mu">Düzeltmek için aynı tarihe yeniden kayıt gir; eskisinin yerine geçer.</div>'+[...s].reverse().map(k=>`<div class="card"><div class="row" style="align-items:center"><div><b class="td">${dK(zp(Date.parse(k.d+'T12:00:00Z'),'UTC'))}</b> · <span class="mono">${k.kg} kg</span> <span class="tag">BMI ${bmi(k.kg)}</span><div class="mu">${[k.fat!=null&&'Yağ %'+k.fat,k.mus!=null&&'Kas '+k.mus+' kg',k.km!=null&&k.km+' km'].filter(Boolean).join(' · ')}</div></div><button class="x" data-del-k="${kilo.indexOf(k)}">Sil</button></div></div>`).join(''))}${dietCard()}`}
 function draw(){
   const c=$('#cv');if(!c)return;const dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*dpr;c.height=h*dpr;
   const x=c.getContext('2d');x.scale(dpr,dpr);const s=[...kilo].sort((a,b)=>a.d.localeCompare(b.d));if(!s.length)return;
@@ -513,7 +541,7 @@ function draw(){
   const tr=s.map((_,i)=>trendAt(s,i)),v=s.map(k=>k.kg).concat(tr,[S.goal]),mn=Math.floor(Math.min(...v)-1),mx=Math.ceil(Math.max(...v)+1),pl=30,pr=18,pt=14,pb=24;
   const T=s.map(k=>Date.parse(k.d)),t0=T[0],t1=T.at(-1);
   const X=i=>t1===t0?(pl+w-pr)/2:pl+(T[i]-t0)/(t1-t0)*(w-pl-pr),Y=y=>h-pb-(y-mn)/(mx-mn)*(h-pt-pb); // yatay eksen tarihe orantılı
-  x.font='11px ui-monospace,Menlo,monospace';x.lineWidth=1;
+  x.font='13px ui-monospace,Menlo,monospace';x.lineWidth=1;
   const step=mx-mn>12?4:2;x.textAlign='right';
   for(let g=Math.ceil(mn/step)*step;g<=mx;g+=step){x.strokeStyle=C.l;x.beginPath();x.moveTo(pl,Y(g));x.lineTo(w-pr,Y(g));x.stroke();x.fillStyle=C.m;x.fillText(g,pl-5,Y(g)+4)}
   x.strokeStyle=C.a;x.setLineDash([5,4]);x.beginPath();x.moveTo(pl,Y(S.goal));x.lineTo(w-pr,Y(S.goal));x.stroke();x.setLineDash([]);
@@ -521,8 +549,8 @@ function draw(){
   x.strokeStyle=C.c;x.lineWidth=1.5;x.beginPath();s.forEach((k,i)=>i?x.lineTo(X(i),Y(k.kg)):x.moveTo(X(i),Y(k.kg)));x.stroke();
   x.strokeStyle=C.g;x.lineWidth=3;x.beginPath();tr.forEach((t,i)=>i?x.lineTo(X(i),Y(t)):x.moveTo(X(i),Y(t)));x.stroke();
   s.forEach((k,i)=>{const last=i===s.length-1;x.beginPath();x.arc(X(i),Y(k.kg),last?5:3,0,7);x.fillStyle=C.c;x.fill()});
-  x.fillStyle=C.c;x.textAlign='right';x.font='600 12px ui-monospace,Menlo,monospace';x.fillText(s.at(-1).kg,X(s.length-1)+6,Y(s.at(-1).kg)-10);
-  x.font='11px ui-monospace,Menlo,monospace';x.fillStyle=C.m;x.textAlign='left';x.fillText(dstr(s[0].d),pl,h-6);
+  x.fillStyle=C.c;x.textAlign='right';x.font='600 14px ui-monospace,Menlo,monospace';x.fillText(s.at(-1).kg,X(s.length-1)+6,Y(s.at(-1).kg)-10);
+  x.font='13px ui-monospace,Menlo,monospace';x.fillStyle=C.m;x.textAlign='left';x.fillText(dstr(s[0].d),pl,h-6);
   if(s.length>1){x.textAlign='right';x.fillText(dstr(s.at(-1).d),w-pr,h-6)}
 }
 
@@ -694,7 +722,7 @@ function importJson(text){
   if((hasR&&j.roster.length&&!nr.length)||(hasK&&j.kilo.length&&!nk.length)){$('#ierr').textContent='Yedekteki kayıtlar okunamadı, mevcut veri korundu.';return}
   const skip=(hasR?j.roster.length-nr.length:0)+(hasK?j.kilo.length-nk.length:0);
   if(nr){roster=nr;store(K.r,roster)}if(nk){kilo=nk;store(K.k,kilo)}
-  if(j.boy>1&&j.boy<2.5){boy=+j.boy;store(K.h,boy)}if(j.odeme){odeme=okOd(j.odeme);store('rk_odeme',odeme)}if(Array.isArray(j.belgeler)){belgeler=cleanB(j.belgeler);store('rk_belge',belgeler)}
+  if(j.boy>1&&j.boy<2.5){boy=+j.boy;store(K.h,boy)}if(j.odeme){odeme=okOd(j.odeme);store('rk_odeme',odeme)}if(Array.isArray(j.belgeler)){belgeler=cleanB(j.belgeler);store('rk_belge',belgeler)}if(j.antr){antr=okAn(j.antr);store('rk_antr',antr)}
   if(j.set&&typeof j.set==='object'&&!Array.isArray(j.set)){S=okSet(j.set);store(K.s,S)}
   if(Array.isArray(j.moves)){moves=cleanM(j.moves);store('rk_moves',moves)}
   touch();editR=null;tab='bugun';render();toast('Yedek yüklendi.'+(skip?' '+skip+' bozuk kayıt atlandı.':''));
@@ -728,7 +756,7 @@ function bindVeri(){
     const b=parseFloat($('#boy').value);if(b>1&&b<2.5){boy=b;store(K.h,boy)}
     S.trainList=$('#trainList').value;S.euApt=$('#euApt').value.toUpperCase();S.homeName=$('#homeName').value.trim()||DEF.homeName;S.destName=$('#destName').value.trim()||DEF.destName;
     save(K.s,S);toast(b>1&&b<2.5?'Ayarlar kaydedildi.':'Ayarlar kaydedildi; boy metre cinsinden olmalı (örn. 1.77).')};
-  $('#exp').onclick=()=>(store('rk_bk',Date.now()),showText('#expout',JSON.stringify({roster,kilo,boy,set:S,moves,odeme,belgeler},null,1),'roster-kilo-yedek.json','Yedek metni. Kopyalayıp Notlar\'a ya da kendine e-postaya yapıştırarak sakla.'));
+  $('#exp').onclick=()=>(store('rk_bk',Date.now()),showText('#expout',JSON.stringify({roster,kilo,boy,set:S,moves,odeme,belgeler,antr},null,1),'roster-kilo-yedek.json','Yedek metni. Kopyalayıp Notlar\'a ya da kendine e-postaya yapıştırarak sakla.'));
   $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;let tx='';try{tx=await f.text()}catch(_){}importJson(tx)};
   $('#impb').onclick=()=>importJson($('#impt').value);
 }
@@ -742,6 +770,7 @@ function render(){
   if(tab==='veri'&&$('#radd'))bindVeri();
   if($('#ms'))$('#ms').onchange=e=>{monthSel=e.target.value||monthSel;render()};
   document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{monthSel=b.dataset.mo;render()});
+  if($('#antr'))$('#antr').onclick=()=>{const k=ld(Date.now()),on=!(antr[k]&&antr[k].ok);antr[k]={ok:on,ts:Date.now()};store('rk_antr',antr);touch();render()};
   if($('#odok')){const v=el=>{const t=String(el.value).trim();return t===''?undefined:parseFloat(t.replace(',','.'))},odS=()=>{odeme[monthSel]={ok:$('#odok').checked,usd:v($('#odu')),eur:v($('#ode')),ts:Date.now()};odeme=okOd(odeme);store('rk_odeme',odeme);touch();render()};$('#odok').onchange=odS;$('#odu').onchange=odS;$('#ode').onchange=odS}
   if($('#ics'))$('#ics').onclick=()=>roster.length?showText('#icsout',makeIcs(),null,'Takvim metni. Sayfa .ics dosyası indiremiyor: metni kopyalayıp "roster.ics" adıyla kaydet ve takvim uygulamasında aç.'):toast('Önce roster ekle.');
 }
