@@ -805,7 +805,8 @@ async function pullRemote(manual){
     const e=await r.json(),k=await crypto.subtle.importKey('raw',b64u(S.syncKey),'AES-GCM',false,['decrypt']);
     const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u(e.iv)},k,b64u(e.ct)),d=JSON.parse(new TextDecoder().decode(pt));
     store('rk_sync',Date.now());
-    if(+d.ts>localTs){const key=S.syncKey;adopt({...d,set:{...(d.set||{}),syncKey:key}});if(tab==='veri')render();toast('Yeni veri alındı.')}
+    /* Uzak veriyi, son alınan uzak sürümden yeniyse al; cihazda yapılan dokunuşlar (işaret, ayar) yeni veriyi engellemesin. Yattı/antrenman işaretleri adopt içinde birleştirilir. */
+    if(+d.ts>(+load('rk_rts',0)||0)){const key=S.syncKey;adopt({...d,set:{...(d.set||{}),syncKey:key}});store('rk_rts',+d.ts);render();toast('Yeni veri alındı.')}
     else if(manual){if(tab==='veri')render();toast('Veri zaten güncel.')}
   }catch(err){if(manual)toast('Güncellenemedi: '+((err&&err.message)||'hata'))}
   pulling=false;
