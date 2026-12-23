@@ -819,5 +819,25 @@ pullRemote();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullRemote()});
 addEventListener('online',()=>pullRemote());
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Kendini güncelleme: uygulamaya her dönüşte sunucudaki index.html'e bakar; stil/kod değiştiyse sayfayı yeniler.
+const fpOf=d=>[...d.querySelectorAll('style,script:not([src])')].map(e=>e.textContent).join('\n');
+const FP0=fpOf(document);let updBusy=0;
+async function checkUpdate(){
+  if(updBusy||!navigator.onLine)return;
+  const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+  updBusy=1;
+  try{
+    const r=await fetch('index.html',{cache:'no-store'});if(!r.ok)return;
+    const t=await r.text();if(!t.includes('rk_roster'))return;
+    if(fpOf(new DOMParser().parseFromString(t,'text/html'))===FP0)return;
+    let last=0;try{last=+sessionStorage.getItem('rk_upd')||0}catch(e){}
+    if(Date.now()-last<30000)return;
+    try{sessionStorage.setItem('rk_upd',String(Date.now()));sessionStorage.setItem('rk_upd_msg','1')}catch(e){}
+    location.reload();
+  }catch(e){}finally{updBusy=0}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+setTimeout(checkUpdate,4000);
+try{if(sessionStorage.getItem('rk_upd_msg')){sessionStorage.removeItem('rk_upd_msg');setTimeout(()=>toast('Uygulama güncellendi.'),400)}}catch(e){};
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 </script></body></html>
