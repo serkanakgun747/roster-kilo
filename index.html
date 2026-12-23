@@ -348,9 +348,11 @@ function detailHtml(r,raw){
 /* ---------- Roster ---------- */
 const cls=t=>t==='Vardiya'?'v':t==='PASS'?'p':'u';
 function rosterItem(r,i,top){
-  const times=zTab(r)+(r.tip==='Vardiya'||planShown(r)||top?'':`<div class="ab">Uçak başında ${(()=>{const t=Date.parse(r.bas)-S.flightBefore*MIN,rt=routeOf(r),z=rt&&APTZ[rt[0]];return tPair(t,z||tzId()||'UTC',z?rt[0]:'Lokal')})()}</div>`); // İstanbul yol planı varsa 'Meydanda olunacak' orada
+  const times=zTab(r)+(r.tip==='Vardiya'||planShown(r)||top||turnLeg(r)?'':`<div class="ab">Uçak başında ${(()=>{const t=Date.parse(r.bas)-S.flightBefore*MIN,rt=routeOf(r),z=rt&&APTZ[rt[0]];return tPair(t,z||tzId()||'UTC',z?rt[0]:'Lokal')})()}</div>`); // İstanbul yol planı varsa 'Meydanda olunacak' orada
   return `<article class="card duty ${cls(r.tip)}${top?' top'+(top.soon?' soon':''):''}">${top?'<div class="hd">'+top.h+'</div>'+legStrip(r):''}<div class="row"><div class="ttl"><div><span class="pill ${cls(r.tip)}">${esc(r.tip)}</span>${r.fark?`<details class="fk" data-k="f${r.bas}"${opn('f'+r.bas)}><summary><span class="pill w">Belgeler farklı</span></summary><div class="warn">${esc(r.fark)}</div></details>`:''}</div>${(n=>n?`<div class="nm">${esc(n)}</div>`:'')(r.tip==='Vardiya'?(x=>/^\(.*\)$/.test(x)?x.slice(1,-1):x)(String(r.not||'').replace(/^\s*\d{1,2}:\d\d\s*[-–]\s*\d{1,2}:\d\d\s*/,'').trim()):r.not)}${times}</div><details class="mn"><summary aria-label="Düzenle ya da sil">⋯</summary><div class="acts"><button class="x e" data-ed-r="${i}">Düzenle</button><button class="x" data-del-r="${i}">Sil</button></div></details></div>${planHtml(r,!!top)}${detailHtml(r)}</article>`}
 /* Çok bacaklı turda bacak çizelgesi (üst kartta): geçen bacak ✓ ve kesik çerçeve, şimdiki/sıradaki bacak vurgulu, saatler UTC */
+/* Turdaki bacaklar arası kısa yer süresi (8 saatten az): aynı uçakla devam; "Uçak başında ol" adımı anlamsız, gösterilmez */
+function turnLeg(r){if(r.tip==='Vardiya')return false;const t=tourLegs(r),i=t.findIndex(x=>x.bas===r.bas);return i>0&&Date.parse(r.bas)-Date.parse(t[i-1].bit)<8*HR}
 function legStrip(r){
   if(r.tip==='Vardiya')return '';const t=tourLegs(r);if(t.length<2)return '';const now=Date.now();
   return `<div class="ls" aria-label="Bacak çizelgesi"><span class="tz u">UTC</span>${t.map((x,i)=>{const rt=routeOf(x)||['?','?'],ps=Date.parse(x.bit)<now,cu=!ps&&x.bas===r.bas;return `<div class="lsg${ps?' past':cu?' cur':''}"><span class="ap">${ps?'✓ ':''}${esc(rt[0])}→${esc(rt[1])}</span><b class="tt u s">${zt(Date.parse(x.bas))}</b></div>`}).join('')}</div>`}
@@ -412,14 +414,14 @@ function heroHead(r,now,cur){
   const done=doneLine(now);
   if(cur)return {soon:false,h:`${done}<span class="eyebrow">Şu an görevdesin</span><div class="cd">${dur(e-now)}</div><div class="mu">kalan süre · ${v?'vardiya bitiyor':'iniş'}</div>`};
   const p=planShown(r)?plan(r):null,tr=p&&p.leave!==null&&S.ulasim!=='araba',leave=p?(tr?p.leave:p.car):null,tgt=s-(v?S.shiftBefore:S.flightBefore)*MIN;
-  const st=[];if(leave!=null)st.push(['Evden çık',leave,true,tr?'tren':'araba']);st.push([v?'Ofiste ol':'Uçak başında ol',tgt,!!p]);
+  const st=[];if(leave!=null)st.push(['Evden çık',leave,true,tr?'tren':'araba']);if(v||!turnLeg(r))st.push([v?'Ofiste ol':'Uçak başında ol',tgt,!!p]);
   const nx=st.find(x=>x[1]>now),ref=nx?nx[1]:s,lab=nx?nx[0]:(v?'vardiya başlıyor':'kalkış');
   const rows=st.map(x=>{const ok=x[1]<=now,cu=x===nx;return `<div class="${ok?'ok':cu?'now':''}"><span class="ic" aria-hidden="true">${ok?'✓':cu?'▶':'○'}</span>${x[0]} ${tw(x[1],x[2])}${x[3]?` <span class="mu">· ${x[3]}</span>`:''}</div>`}).join('');
   return {soon:ref-now<2*HR,h:`${done}<span class="eyebrow">Sıradaki görev${atHome()?'':' · Lokal saat '+esc(tzName())}</span><div class="cd">${dur(ref-now)}</div><div class="mu">kalan süre · ${lab}</div><div class="stp">${rows}</div>`};
 }
 function weekHtml(){
   const pn=dayPanel(),DN=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],t0=Date.now(),today=dayOf(t0);
-  const cells=[...Array(7).keys()].map(k=>{const d=dayOf(t0+k*DAY),it=roster.filter(r=>dayOf(Date.parse(r.bas))===d).sort((a,b)=>a.bas.localeCompare(b.bas));
+  const cells=[...Array(7).keys()].map(k=>{const d=dayOf(t0+k*DAY),it=visible().filter(r=>dayOf(Date.parse(r.bas))===d).sort((a,b)=>a.bas.localeCompare(b.bas));
     const chip=r=>{const rt=routeOf(r);return `<span class="ch ${cls(r.tip)}">${r.tip==='Vardiya'?hhmm(Date.parse(r.bas)):rt?rt[1]:r.tip==='PASS'?'PASS':'UÇUŞ'}</span>`};
     const tg=it.length?'button':'div',at=it.length?` data-day="${d}" aria-label="${+d.slice(8)} günündeki görevler"`:'';
     return `<${tg} class="day${d===today?' now':''}${d===daySel?' sel':''}"${at}><span class="dn">${DN[new Date(d+'T12:00:00Z').getUTCDay()]}</span><span class="dd">${+d.slice(8)}</span>${it.slice(0,2).map(chip).join('')}${it.length>2?'<span class="mu">+'+(it.length-2)+'</span>':''}</${tg}>`});
