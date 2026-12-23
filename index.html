@@ -126,6 +126,7 @@ textarea.out{font:12px var(--f-mono);height:130px}
 .aw{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ad{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 0;font:600 13px var(--f-disp);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.ad b{font:700 17px/1.2 var(--f-disp);color:var(--fg)}
 .ad.on{background:var(--green-bg);border-color:var(--green);color:var(--green)}.ad.on b{color:var(--green)}.ad.td2{box-shadow:0 0 0 2px var(--cyan)}
 .eg{font-size:16px;color:var(--fg)}.eg b{font-family:var(--f-mono)}
+.pr{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.zt{align-items:start}.zt>.tz{margin-top:5px}.card.top .zt>.tz{margin-top:7px}.zc i{white-space:nowrap}.zt.v{grid-template-columns:1fr 1fr}.zd .tz{vertical-align:3px;margin-left:4px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="wrap"><h1>Roster &amp; Kilo</h1><span id="sync" class="sync">Çevrimdışı sürüm</span></div></header>
@@ -214,7 +215,7 @@ const zt=ms=>new Date(ms).toISOString().slice(11,16); // UTC ss:dd
 const AYK=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'],AYU=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],GUNK=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],GUNU=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const zp=(ms,z)=>{let p;try{p=new Intl.DateTimeFormat('en-GB',{timeZone:z||'UTC',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',weekday:'short'}).formatToParts(new Date(ms))}catch(e){return zp(ms,'UTC')}const g=t=>(p.find(x=>x.type===t)||{}).value;return{d:+g('day'),mo:+g('month'),t:g('hour')+':'+g('minute'),key:g('year')+g('month')+g('day'),wd:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g('weekday'))}};
 const dK=x=>GUNK[x.wd]+' '+x.d+' '+AYK[x.mo-1],dU=x=>GUNU[x.wd]+' '+x.d+' '+AYU[x.mo-1];
-const tPair=(ms,z,lb)=>`<span class="tz u">UTC</span> <b class="tt u">${zp(ms,'UTC').t}</b> <span class="tz l">${lb||'Lokal'}</span> <b class="tt l">${zp(ms,z).t}</b>`;
+const tPair=(ms,z,lb)=>`<span class="pr"><span class="tz u">UTC</span> <b class="tt u">${zp(ms,'UTC').t}</b></span> <span class="pr"><span class="tz l">${lb||'Lokal'}</span> <b class="tt l">${zp(ms,z).t}</b></span>`;
 const fUtc=iso=>{const d=new Date(iso).toISOString();return d.slice(8,10)+'.'+d.slice(5,7)+' '+d.slice(11,16)+' UTC'};
 const rng=(r,f)=>{let a=f(r.bas),b=f(r.bit);const u=a.endsWith(' UTC');if(u){a=a.slice(0,-4);b=b.slice(0,-4)}return a+' → '+(a.slice(0,5)===b.slice(0,5)?b.slice(6):b)+(u?' UTC':'')}; // bitiş başka gündeyse tarihi de yazar
 const dur=ms=>{const m=Math.max(0,Math.round(ms/MIN)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?d+' gün '+h+' sa':h?h+' sa '+m%60+' dk':m+' dk'};
@@ -331,7 +332,7 @@ function kisiHtml(t){
 function ekipTxt(r){
   return esc(r.ekip).replace(/Görev (\d\d):(\d\d)[–-](\d\d):(\d\d) UTC(?: \([^)]*\))?/,(m,a,b,c,d)=>{
     const t0=new Date(r.bas),s=Date.UTC(t0.getUTCFullYear(),t0.getUTCMonth(),t0.getUTCDate(),+a,+b),st=s>t0.getTime()?s-DAY:s,len=((+c*60+ +d)-(+a*60+ +b)+1440)%1440||1440,en=st+len*MIN;
-    return `<span class="gl">Görev <span class="tz u">UTC</span> <b class="tt u">${a}:${b}–${c}:${d}</b> <span class="tz l">${r.tip==='Vardiya'?'İstanbul':'Lokal'}</span> <b class="tt l">${r.tip==='Vardiya'?zp(st,'Europe/Istanbul').t+'–'+zp(en,'Europe/Istanbul').t:dutyPair(r,st,en)}</b></span>`})}
+    return `<span class="gl">Görev <span class="pr"><span class="tz u">UTC</span> <b class="tt u">${a}:${b}–${c}:${d}</b></span> <span class="pr"><span class="tz l">${r.tip==='Vardiya'?'İstanbul':'Lokal'}</span> <b class="tt l">${r.tip==='Vardiya'?zp(st,'Europe/Istanbul').t+'–'+zp(en,'Europe/Istanbul').t:dutyPair(r,st,en)}</b></span></span>`})}
 /* Görev (duty) saatinin yereli: başlangıç, görevin ilk bacağının kalkış meydanında; bitiş, görev içinde inen son bacağın meydanında (çok bacaklı turda dönüş meydanı). */
 function dutyPair(r,st,en){
   const t=tourLegs(r),L=t.length?t:[r],f=L.find(x=>Date.parse(x.bas)>=st)||r,l=[...L].reverse().find(x=>Date.parse(x.bit)<=en+HR&&Date.parse(x.bit)>st)||r,a=routeOf(f),b=routeOf(l),A=a&&aptHm(st,a[0]),B=b&&aptHm(en,b[1]);
@@ -378,7 +379,7 @@ function locLine(r){const rt=routeOf(r),a=rt&&aptHm(Date.parse(r.bas),rt[0]),b=r
 function zTab(r){
   const s=Date.parse(r.bas),e=Date.parse(r.bit),I='Europe/Istanbul';
   if(r.tip==='Vardiya'){const a=zp(s,I),b=zp(e,I);
-    return `<div class="zd td">${dU(a)}</div><div class="zt"><span></span><span class="zh">Başlar</span><span class="zh">Biter</span><span class="tz l">İstanbul</span><div class="zc l"><b class="tt">${a.t}</b></div><div class="zc l"><b class="tt">${b.t}</b>${b.key!==a.key?`<i class="td">${dK(b)}</i>`:''}</div></div>`}
+    return `<div class="zd td">${dU(a)} <span class="tz l">İstanbul</span></div><div class="zt v"><span class="zh">Başlar</span><span class="zh">Biter</span><div class="zc l"><b class="tt">${a.t}</b></div><div class="zc l"><b class="tt">${b.t}</b>${b.key!==a.key?`<i class="td">${dK(b)}</i>`:''}</div></div>`}
   const rt=routeOf(r),ka=rt&&APTZ[rt[0]],kb=rt&&APTZ[rt[1]],dz=tzId()||'UTC',la=zp(s,ka||dz),lb=zp(e,kb||dz),ua=zp(s,'UTC'),ub=zp(e,'UTC');
   const sub=(x,ap)=>{const t=[ap,x.key!==la.key?dK(x):''].filter(Boolean).join(' · ');return t?`<i class="td">${t}</i>`:''};
   return `<div class="zd td">${dU(la)}</div><div class="zt"><span></span><span class="zh">Kalkış</span><span class="zh">İniş</span><span class="tz u">UTC</span><div class="zc u"><b class="tt">${ua.t}</b>${sub(ua,'')}</div><div class="zc u"><b class="tt">${ub.t}</b>${sub(ub,'')}</div><span class="tz l">Lokal</span><div class="zc l"><b class="tt">${la.t}</b>${sub(la,ka?rt[0]:'cihaz saati')}</div><div class="zc l"><b class="tt">${lb.t}</b>${sub(lb,kb?rt[1]:'cihaz saati')}</div></div>`}
