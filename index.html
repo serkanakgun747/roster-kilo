@@ -401,7 +401,8 @@ function pay(M=monthSel){
   const legsA=fl.filter(r=>r.tip==='Uçuş'&&(mo.get(r)||r.bas.slice(0,7))===M),sh=roster.filter(r=>r.tip==='Vardiya'&&inM(r));
   return{days,daysEu,eur:daysEu*S.rateDayEu,legs:legsA.length,total:days*S.rateDay+legsA.length*S.rateLeg,block:hrs(legsA),shifts:sh.length,shiftH:hrs(sh),list};
 }
-const visible=()=>roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya').sort((a,b)=>a.bas.localeCompare(b.bas));
+/* Yurt dışındayken yalnız bugünkü İstanbul vardiyası gizlenir; sonraki günlerin vardiyaları İstanbul saatiyle görünür */
+const visible=()=>roster.map((r,i)=>({...r,i})).filter(r=>atHome()||r.tip!=='Vardiya'||dayOf(Date.parse(r.bas))>dayOf(Date.now())).sort((a,b)=>a.bas.localeCompare(b.bas));
 /* Açılır-kapanır bölümler: açık/kapalı durumu sayfa yenilense de korunur */
 const OPEN={},opn=(k,d)=>(k in OPEN?OPEN[k]:d)?' open':'';
 const fold=(k,t,body,d)=>`<details class="fold" data-k="${k}"${opn(k,d)}><summary>${t}</summary><div class="in">${body}</div></details>`;
