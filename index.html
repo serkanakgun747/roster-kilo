@@ -242,6 +242,7 @@ function plan(r){
     if(inService(st))m={board:boardBy,station:st,hw};
     else if(boardBy>=f)m={board:f,station:f-5*MIN,hw,first:true}; // sefer öncesine düşüyor: yalnızca ilk tren
   }
+  if(r.tip==='Vardiya'&&hhmm(start)==='23:00'){const b=start-60*MIN;m={board:b,station:b-5*MIN,night:true}} // Serkan (25.12.2026): gece vardiyasına Halkalı Stadı'ndan 22:00 trenine biner
   const prep=(S.prepMin||0)*MIN;let leave=m?m.station-(S.homeMin+S.buf)*MIN:null,car=target-S.carMin*MIN;
   if(r.tip==='Vardiya'&&S.shiftLeave>0){const fx=start-S.shiftLeave*MIN;leave=fx;car=fx;if(m)m={...m,station:fx+S.homeMin*MIN,fixed:true}} // istasyon saati sabit çıkıştan hesaplanır // sabit çıkış: vardiyadan X dk önce, tren/araba fark etmez (07:00 → 05:45)
   const tag=ms=>(dayOf(ms)!==dayOf(start)?dK(zp(ms,'Europe/Istanbul'))+' ':'')+hhmm(ms);
@@ -249,7 +250,7 @@ function plan(r){
 }
 function metroLine(p){
   if(!p.m)return '<div class="err">Metro bu saate yetişmiyor (Halkalı Stadı ilk tren 06:07, son tren 23:52; gece metrosu yok). Araba ile git.</div>';
-  const m=p.m,how=m.exact?`Tren <b class="t">${p.tag(m.board)}</b> (kendi girdiğin saat).`:m.first?`İlk tren ≈<b class="t">${p.tag(m.board)}</b>. Kaçırırsan sonraki tren geç bırakabilir; riskliyse araba.`:`En geç <b class="t">${p.tag(m.board)}</b> trenine bin. Sefer ${m.hw} dk'da bir${m.fixed?'.':'; en kötü bekleme hesaba katıldı.'}`;
+  const m=p.m,how=m.night?`Halkalı Stadı'ndan <b class="t">${p.tag(m.board)}</b> trenine bin.`:m.exact?`Tren <b class="t">${p.tag(m.board)}</b> (kendi girdiğin saat).`:m.first?`İlk tren ≈<b class="t">${p.tag(m.board)}</b>. Kaçırırsan sonraki tren geç bırakabilir; riskliyse araba.`:`En geç <b class="t">${p.tag(m.board)}</b> trenine bin. Sefer ${m.hw} dk'da bir${m.fixed?'.':'; en kötü bekleme hesaba katıldı.'}`;
   return `<div>Kalk <b class="t">${p.tag(p.wake)}</b> · evden çık <b class="t">${p.tag(p.leave)}</b> · Halkalı Stadı'nda ol <b class="t">${p.tag(m.station)}</b></div><div class="mu">${how} Yol ${S.rideMin}–${p.ride} dk + ${S.walkMin} dk yürüyüş.</div>`}
 const offMin=()=>-new Date().getTimezoneOffset();
 const tzId=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}};
